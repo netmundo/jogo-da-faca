@@ -1,0 +1,1 @@
+{"dependencies":{"ws":"^8.18.0"},"description":"Ponte que entra na live pública do TikTok e repassa comentários, follows e presentes para o Jogo da Faca. Sem senha e sem chave.","engines":{"node":">=18"},"main":"server.js","name":"jogo-da-faca-ponte","scripts":{"start":"node server.js"},"version":"1.0.0"}

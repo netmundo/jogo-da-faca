@@ -1,0 +1,11 @@
+# Configuração pronta para hospedar a ponte de graça no Render.
+# No Render: New -> Blueprint -> escolhe teu repositório do GitHub.
+services:
+  - type: web
+    name: jogo-da-faca-ponte
+    runtime: node
+    plan: free
+    rootDir: ponte
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /health
