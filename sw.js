@@ -1,6 +1,6 @@
 // Service worker simples: guarda a tela do jogo para abrir rápido
 // e funcionar como aplicativo instalado. A live precisa de internet.
-const CACHE = "jogo-da-faca-v3";
+const CACHE = "jogo-da-faca-v4";
 const ARQUIVOS = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
   "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", (e) => {

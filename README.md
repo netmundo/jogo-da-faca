@@ -1,8 +1,8 @@
 # 🔪 Jogo da Faca — Live TikTok
 
 A faca corta em pixels e revela a foto de quem participa da tua live.
-A foto **nunca fica totalmente limpa**: ela para pixelada na grade do nível,
-e quanto maior a participação, mais pixels e mais nítida ela fica:
+Durante as passadas, a foto aparece na grade de pixels do nível — quanto
+maior a participação, mais pixels. **No final, a foto aparece nítida:**
 
 | Participação | Grade | Pixels na foto |
 |---|---|---|

@@ -64,7 +64,7 @@ body.oculto #btnMostrar{display:block}
       <label><input type="checkbox" id="optSom" checked> Som da faca</label>
       <div class="linha"><button id="btnTelaCheia">⛶ Tela cheia</button><button id="btnInstalar" style="display:none">📲 Instalar app</button></div>
       <p><b>Como usar na live pelo celular:</b> abre o TikTok, entra em <b>LIVE → Mobile gaming</b> e escolhe este jogo na tela inicial (adiciona esta página à tela inicial pelo menu do navegador). Depois volta aqui, confere teu @ e toca em <b>Conectar na live</b>. Não precisa de senha: o jogo só lê os comentários, follows e presentes da live pública.</p>
-      <p>💬 Comentar = foto em 1.024 pixels (32×32) e ela fica assim, sem limpar · ❤️ Seguir = 2.304 pixels, mais nítida · 🎁 Presente = fura a fila e sobe pra 4.096, 9.216 ou 16.384 pixels conforme o tamanho, com faca dourada no presente grande.</p>
+      <p>💬 Comentar = a faca revela em 1.024 pixels (32×32) · ❤️ Seguir = 2.304 pixels · 🎁 Presente = fura a fila e sobe pra 4.096, 9.216 ou 16.384 pixels conforme o tamanho, com faca dourada no presente grande. No final das passadas, a foto aparece nítida.</p>
     </div>
   </div>
 </div>
@@ -216,9 +216,9 @@ async function revelar(p){
   let fonte;
   try{ fonte=await carregarFoto(p.avatarUrl); }
   catch(e){ fonte=avatarGerado(p.uniqueId); }
-  // A foto NUNCA fica limpa: ela para na grade de pixels do nível.
-  // Comentário = 32x32 = 1.024 pixels; seguir/presente aumenta a grade
-  // (mais pixels = foto mais nítida), mas continua pixelada no fim.
+  // Durante as passadas, a foto aparece na grade de pixels do nível.
+  // Comentário = 32x32 = 1.024 pixels; seguir/presente aumenta a grade.
+  // No final, como antes, a foto original aparece nítida.
   const grades={1:32,2:48,3:64,4:96,5:128};
   const n=grades[p.nivel]||32, S=tela.width, cel=S/n;
   const totalPixels=(n*n).toLocaleString("pt-BR");
@@ -270,20 +270,15 @@ async function revelar(p){
       }else{
         // Segura o quadro final com a faca já no fim da última passada,
         // para dar tempo de ver ela chegar até o final antes de sair.
-        // A foto termina pixelada na grade do nível (ex.: comentário =
-        // 1.024 pixels); não desenha a foto original limpa por cima.
         setTimeout(resolve,450);
       }
     }
     requestAnimationFrame(quadro);
   });
-  // Tira a faca e mostra só a foto pixelada completa no tempo de espera.
-  ctx.fillStyle="#16162a";ctx.fillRect(0,0,S,S);
-  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
-    const k=(j*n+i)*4;
-    ctx.fillStyle=`rgb(${pixels[k]},${pixels[k+1]},${pixels[k+2]})`;
-    ctx.fillRect(i*cel,j*cel,cel+1,cel+1);
-  }
+  // Tira a faca e mostra a foto original nítida no tempo de espera,
+  // como era antes (as passadas acima continuam iguais).
+  ctx.imageSmoothingEnabled=true;
+  ctx.drawImage(fonte,(fonte.width-lado)/2,(fonte.height-lado)/2,lado,lado,0,0,S,S);
   await new Promise(r=>setTimeout(r,2600));
   $("legenda").innerHTML="";
 }
