@@ -1,30 +1,31 @@
-# 🔪 Jogo da Faca — Live TikTok
+# Jogo da Faca — Live TikTok
 
-A faca corta em pixels e revela a foto de quem participa da tua live.
-Durante as passadas, a foto aparece na grade de pixels do nível — quanto
-maior a participação, mais pixels. **No final, a foto aparece nítida:**
+A mesma tela do jogo no Muse: mesmos ícones, botões, ajustes, fila,
+prateleira de fotos reveladas e contadores. A faca corta em pixels e
+revela a foto de quem participa da tua live — quanto maior a
+participação, mais fino o corte. **No final, a foto aparece nítida:**
 
-| Participação | Grade | Pixels na foto |
-|---|---|---|
-| 💬 Comentário | 32×32 | **1.024** |
-| ❤️ Seguir | 48×48 | 2.304 |
-| 🎁 Presente | 64×64 | 4.096 |
-| 🎁 Presente médio | 96×96 | 9.216 |
-| 🎁 Presente grande (faca dourada 🗡️) | 128×128 | 16.384 |
+| Participação | Corte da faca |
+|---|---|
+| Comentário | 32×32 pixels (1.024 no total) |
+| Follow (seguir) | 40×40, passa na frente dos comentários |
+| Presente | fura a fila; quanto maior, mais fino — até 144×144, com faca dourada nos presentes de 100 moedas ou mais |
 
-Quem manda **presente** também fura a fila.
+Curtidas sobem no contador e enchem a tela de corações. Sem ninguém na
+fila, a faca corta desenhos de aquecimento até alguém comentar.
 
 São **duas partes**, e as duas são de graça:
 
 | Parte | O que é | Onde fica |
 |---|---|---|
 | **A tela do jogo** (`index.html` e companhia) | A página que tu abre no celular | GitHub Pages (deste repositório) |
-| **A ponte** (pasta `ponte/`) | Servidorzinho que entra na live e repassa comentários, follows e presentes | Um serviço gratuito de servidor (ex.: Render) |
+| **A ponte** (pasta `ponte/`) | Servidorzinho que entra na live e repassa comentários, follows, presentes e curtidas | Um serviço gratuito de servidor (ex.: Render) |
 
-> Por que precisa da ponte? O GitHub Pages só guarda a página, não roda
-> servidor. E o navegador do celular não consegue entrar sozinho na sala
+> Por que precisa da ponte? No Muse quem faz esse papel é o servidor do
+> próprio jogo; fora dele, o GitHub Pages só guarda a página e não roda
+> servidor, e o navegador do celular não consegue entrar sozinho na sala
 > da live. A ponte faz isso **sem senha e sem chave** — ela só lê o que
-> acontece na live pública.
+> acontece na live pública. É a única diferença, e ela não aparece na tela.
 
 ---
 
@@ -40,15 +41,21 @@ São **duas partes**, e as duas são de graça:
    a pasta `ponte`, etc.) — sem a pasta de fora, direto na raiz.
 5. Toca em **Commit changes**.
 
+> Se o repositório já existe (atualização), sobe os arquivos por cima dos
+> antigos do mesmo jeito (**Add file → Upload files**) e confirma o commit.
+> O `config.js` com o endereço da tua ponte pode ficar como está.
+
 ## Passo 2 — Ligar o GitHub Pages (a tela do jogo no ar)
 
 1. No repositório, vai em **Settings → Pages**.
 2. Em **Build and deployment → Source**, escolhe **Deploy from a branch**.
-3. Em **Branch**, escolhe **main** e a pasta **/ (root)**. Toca em **Save**.
+3. Em **Branch**, escolhe a branch do repositório e a pasta **/ (root)**.
+   Toca em **Save**.
 4. Espera 1–2 minutos. O endereço do jogo vai ser:
    `https://netmundo.github.io/jogo-da-faca/`
-5. Abre esse endereço no celular: o jogo já abre e o **Modo Teste** já
-   funciona. Pra conectar na live de verdade, falta a ponte (passo 3).
+5. Abre esse endereço no celular: o jogo já abre igual ao do Muse e o
+   botão **Teste** já funciona. Pra conectar na live de verdade, falta a
+   ponte (passo 3).
 
 ## Passo 3 — Hospedar a ponte de graça (Render)
 
@@ -63,7 +70,7 @@ São **duas partes**, e as duas são de graça:
    Abre esse endereço no navegador: tem que aparecer
    `{"ok":true,"servico":"ponte do Jogo da Faca",...}`.
 
-> ⚠️ No plano gratuito o Render "dorme" a ponte depois de uns 15 minutos
+> No plano gratuito o Render "dorme" a ponte depois de uns 15 minutos
 > sem uso. Na primeira conexão do dia ela pode demorar ~1 minuto pra
 > acordar — abre o endereço da ponte no navegador um pouquinho antes da
 > live pra ela já estar acordada.
@@ -71,7 +78,7 @@ São **duas partes**, e as duas são de graça:
 ## Passo 4 — Colar o endereço da ponte no jogo
 
 1. No GitHub, abre o arquivo **`config.js`** do repositório e toca no
-   lápis ✏️ pra editar.
+   lápis pra editar.
 2. Na linha `window.PONTE_URL = "";` cola o endereço da tua ponte entre
    as aspas, assim:
    `window.PONTE_URL = "https://jogo-da-faca-ponte.onrender.com";`
@@ -89,12 +96,15 @@ São **duas partes**, e as duas são de graça:
 
 1. No TikTok: **LIVE → Mobile gaming** e escolhe o Jogo da Faca da tela
    inicial pra ele aparecer na live.
-2. Abre o jogo, confere teu **@** (já vem `@railson4m` preenchido, dá pra
-   trocar — sem senha) e toca em **▶ Conectar na live**.
-3. Se tu ainda não estiver ao vivo, o jogo fica esperando e **conecta
-   sozinho** quando a live aparecer.
+2. Abre o jogo, confere teu **@** nos ajustes (o ícone de ajustes da
+   barra de baixo; já vem `@railson4m` preenchido, dá pra trocar — sem
+   senha) e toca em **Conectar na live**.
+3. Se tu ainda não estiver ao vivo, o jogo fica **ESPERANDO A LIVE** e
+   conecta sozinho quando a live aparecer.
 4. Pra testar antes, coloca o @ de qualquer pessoa que esteja em live
    pública — o jogo reage à live dela. Depois volta pro teu @.
+5. Toca no olhinho pra esconder os controles durante a live; o botão de
+   ajuda (o **?**) explica tudo dentro do próprio jogo.
 
 ---
 
@@ -102,13 +112,15 @@ São **duas partes**, e as duas são de graça:
 
 - **"Falta o endereço da ponte"** → o passo 4 ainda não foi feito, ou o
   GitHub Pages ainda não atualizou (espera 2 min e recarrega).
-- **Conectou mas ninguém entra na fila** → confere se o @ no jogo é o da
-  live que está no ar e se os ajustes "quem comenta / quem segue" estão
-  ligados (⚙️ Ajustes).
+- **Conectou mas ninguém entra na fila** → confere se o @ nos ajustes é o
+  da live que está no ar e se "Comentário entra na fila" / "Follow entra
+  na fila" estão ligados nos ajustes.
 - **A primeira conexão demora** → é a ponte acordando no plano gratuito
   (passo 3). Abre o endereço dela antes da live.
 - **A consulta não enxerga minha conta** → acontece com conta
   privada/regional. Não quer dizer que o @ esteja errado: entra na live
   primeiro que o jogo conecta quando a sala aparecer.
+- **A tela abriu na versão antiga** → fecha e abre o jogo de novo; a
+  página nova substitui a antiga sozinha quando há internet.
 
-Feito com o Ted 🔪
+Feito com o Ted
