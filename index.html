@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Jogo da Faca - Live TikTok</title>
+<meta name="theme-color" content="#0d0d17">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<script src="config.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:#0d0d17;color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+#app{height:100dvh;display:flex;flex-direction:column;max-width:560px;margin:0 auto;padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+header{display:flex;align-items:center;gap:8px}
+header h1{font-size:20px;flex:1}
+.pill{background:#1d1d2e;border:1px solid #34344d;border-radius:999px;padding:4px 10px;font-size:13px;white-space:nowrap}
+#status{margin:8px 0;font-size:14px;color:#cfcfe6;min-height:20px}
+#status b{color:#00f2ea}
+#palco{position:relative;flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+canvas#tela{width:min(100%,62dvh);aspect-ratio:1;border-radius:18px;background:#16162a;box-shadow:0 0 0 2px #34344d,0 12px 40px rgba(0,0,0,.5)}
+#legenda{position:absolute;left:0;right:0;bottom:6px;text-align:center;font-size:17px;font-weight:700;text-shadow:0 2px 8px #000;pointer-events:none}
+#legenda small{display:block;font-size:13px;font-weight:500;color:#ffe29a}
+#fila{display:flex;gap:6px;overflow-x:auto;padding:8px 2px;min-height:52px;scrollbar-width:none}
+#fila::-webkit-scrollbar{display:none}
+.fila-item{flex:0 0 auto;text-align:center;width:52px;font-size:10px;color:#cfcfe6}
+.fila-item img{width:40px;height:40px;border-radius:50%;object-fit:cover;border:2px solid #fe2c55;background:#262640}
+.fila-item span{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#controles{display:flex;flex-direction:column;gap:8px}
+.linha{display:flex;gap:8px}
+button{flex:1;border:0;border-radius:14px;padding:14px 10px;font-size:16px;font-weight:700;color:#fff;background:#262640;cursor:pointer}
+button:active{transform:scale(.98)}
+#btnConectar{background:linear-gradient(90deg,#fe2c55,#ff5c7a)}
+#btnTeste{background:#0e7c86}
+button:disabled{opacity:.5}
+input[type=text]{flex:1;min-width:0;border-radius:14px;border:2px solid #34344d;background:#16162a;color:#fff;padding:12px;font-size:16px}
+label{font-size:13px;color:#cfcfe6;display:flex;align-items:center;gap:6px}
+#ajustes{display:none;flex-direction:column;gap:10px;background:#16162a;border:1px solid #34344d;border-radius:16px;padding:12px}
+#ajustes.aberto{display:flex}
+#ajustes p{font-size:13px;color:#a9a9c7;line-height:1.45}
+input[type=range]{flex:1}
+body.oculto header,body.oculto #status,body.oculto #controles,body.oculto #ajustes{display:none}
+#btnMostrar{display:none;position:fixed;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));width:44px;height:44px;flex:none;border-radius:50%;opacity:.35;font-size:18px;padding:0}
+body.oculto #btnMostrar{display:block}
+</style>
+</head>
+<body>
+<div id="app">
+  <header><h1>🔪 Jogo da Faca</h1><span class="pill" id="pillViewers">👀 —</span><span class="pill" id="pillFeitas">✅ 0</span></header>
+  <div id="status">Comenta na live que a faca revela tua foto em pixels!</div>
+  <div id="palco"><canvas id="tela" width="720" height="720"></canvas><div id="legenda"></div></div>
+  <div id="fila"></div>
+  <div id="controles">
+    <div class="linha"><input type="text" id="usuario" value="railson4m" autocomplete="off" autocapitalize="none" placeholder="@ do TikTok"><button id="btnConectar" style="flex:0 0 42%">▶ Conectar na live</button></div>
+    <div class="linha"><button id="btnTeste">🧪 Modo Teste</button><button id="btnAjustes">⚙️ Ajustes</button><button id="btnOcultar">🙈 Ocultar</button></div>
+    <div id="ajustes">
+      <label>Velocidade da faca <input type="range" id="velocidade" min="1" max="10" value="5"></label>
+      <label><input type="checkbox" id="optChat" checked> Quem comenta entra na fila</label>
+      <label><input type="checkbox" id="optFollow" checked> Quem segue entra (foto mais detalhada)</label>
+      <label><input type="checkbox" id="optSom" checked> Som da faca</label>
+      <div class="linha"><button id="btnTelaCheia">⛶ Tela cheia</button><button id="btnInstalar" style="display:none">📲 Instalar app</button></div>
+      <p><b>Como usar na live pelo celular:</b> abre o TikTok, entra em <b>LIVE → Mobile gaming</b> e escolhe este jogo na tela inicial (adiciona esta página à tela inicial pelo menu do navegador). Depois volta aqui, confere teu @ e toca em <b>Conectar na live</b>. Não precisa de senha: o jogo só lê os comentários, follows e presentes da live pública.</p>
+      <p>💬 Comentar = foto em 1.024 pixels (32×32) e ela fica assim, sem limpar · ❤️ Seguir = 2.304 pixels, mais nítida · 🎁 Presente = fura a fila e sobe pra 4.096, 9.216 ou 16.384 pixels conforme o tamanho, com faca dourada no presente grande.</p>
+    </div>
+  </div>
+</div>
+<button id="btnMostrar" title="Mostrar controles">⚙️</button>
+<script>
+"use strict";
+const $=(id)=>document.getElementById(id);
+const tela=$("tela"),ctx=tela.getContext("2d");
+const PONTE=(window.PONTE_URL||"").replace(/\/+$/,"");
+let feitas=+(localStorage.getItem("faca_feitas")||0);
+$("pillFeitas").textContent="✅ "+feitas;
+$("usuario").value=localStorage.getItem("faca_usuario")||"railson4m";
+for(const [id,chave] of [["velocidade","faca_vel"],["optChat","faca_chat"],["optFollow","faca_follow"],["optSom","faca_som"]]){
+  const salvo=localStorage.getItem(chave); if(salvo===null)continue;
+  const el=$(id); if(el.type==="checkbox")el.checked=salvo==="1"; else el.value=salvo;
+}
+function salvar(){localStorage.setItem("faca_usuario",$("usuario").value.replace(/^@+/,"").trim());
+ localStorage.setItem("faca_vel",$("velocidade").value);
+ localStorage.setItem("faca_chat",$("optChat").checked?"1":"0");
+ localStorage.setItem("faca_follow",$("optFollow").checked?"1":"0");
+ localStorage.setItem("faca_som",$("optSom").checked?"1":"0");}
+document.querySelectorAll("input").forEach(el=>el.addEventListener("change",salvar));
+function status(html){$("status").innerHTML=html;}
+
+// ---------- Fila e revelação ----------
+const fila=[]; const naFila=new Set(); let revelando=false;
+function entrarNaFila(p){ // p: {uniqueId,nickname,avatarUrl,nivel,presente}
+  if(!p.uniqueId||naFila.has(p.uniqueId))return;
+  naFila.add(p.uniqueId);
+  if(p.presente)fila.unshift(p); else fila.push(p);
+  desenharFila(); proximo();
+}
+function desenharFila(){
+  $("fila").innerHTML=fila.slice(0,20).map(p=>
+    `<div class="fila-item"><img src="${p.avatarUrl||""}" onerror="this.style.visibility='hidden'"><span>${p.presente?"🎁":""}@${escapeHtml(p.uniqueId)}</span></div>`).join("");
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+async function proximo(){
+  if(revelando||!fila.length)return;
+  revelando=true;
+  const p=fila.shift(); desenharFila();
+  try{ await revelar(p); }catch(e){ /* foto falhou: segue a fila */ }
+  naFila.delete(p.uniqueId); revelando=false;
+  feitas++; localStorage.setItem("faca_feitas",feitas);
+  $("pillFeitas").textContent="✅ "+feitas;
+  setTimeout(proximo,600);
+}
+function carregarFoto(url){
+  return new Promise((resolve,reject)=>{
+    if(!url)return reject(new Error("sem foto"));
+    const img=new Image(); img.crossOrigin="anonymous";
+    img.onload=()=>resolve(img); img.onerror=()=>reject(new Error("foto"));
+    // Foto do TikTok passa pela ponte (o navegador bloqueia direto).
+    img.src=(PONTE&&/^https?:/.test(url)&&!url.startsWith("data:"))
+      ? PONTE+"/avatar?url="+encodeURIComponent(url) : url;
+  });
+}
+function avatarGerado(nome){
+  const c=document.createElement("canvas");c.width=c.height=360;const g=c.getContext("2d");
+  let h=0;for(const ch of nome)h=(h*31+ch.charCodeAt(0))%360;
+  const grad=g.createLinearGradient(0,0,360,360);
+  grad.addColorStop(0,`hsl(${h},85%,55%)`);grad.addColorStop(1,`hsl(${(h+90)%360},85%,40%)`);
+  g.fillStyle=grad;g.fillRect(0,0,360,360);
+  g.fillStyle="rgba(255,255,255,.9)";g.beginPath();g.arc(180,145,72,0,7);g.fill();
+  g.beginPath();g.arc(180,360,120,Math.PI,0);g.fill();
+  g.fillStyle="#16162a";g.font="bold 92px system-ui";g.textAlign="center";
+  g.fillText((nome[0]||"?").toUpperCase(),180,180);
+  return c;
+}
+let audioCtx=null;
+function somCorte(){
+  if(!$("optSom").checked)return;
+  try{
+    audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+    const t=audioCtx.currentTime,osc=audioCtx.createOscillator(),ganho=audioCtx.createGain();
+    osc.type="sawtooth";osc.frequency.setValueAtTime(1400,t);
+    osc.frequency.exponentialRampToValueAtTime(300,t+0.12);
+    ganho.gain.setValueAtTime(0.05,t);ganho.gain.exponentialRampToValueAtTime(0.001,t+0.13);
+    osc.connect(ganho).connect(audioCtx.destination);osc.start(t);osc.stop(t+0.14);
+  }catch(e){}
+}
+function desenharFaca(x,y,dourada){
+  // Faca desenhada em vetor (lâmina de chef, ponta para baixo, leve inclinação).
+  ctx.save();ctx.translate(x,y);ctx.rotate(-0.22);
+  ctx.shadowColor=dourada?"rgba(255,209,102,.85)":"rgba(0,242,234,.65)";
+  ctx.shadowBlur=22;ctx.shadowOffsetY=6;
+  // Lâmina: dorso reto à direita, fio curvo à esquerda até a ponta.
+  const lamina=new Path2D();
+  lamina.moveTo(20,-34);
+  lamina.lineTo(20,34);
+  lamina.quadraticCurveTo(19,68,-3,92);           // curva até a ponta
+  lamina.quadraticCurveTo(-18,52,-22,6);          // fio (barriga da lâmina)
+  lamina.quadraticCurveTo(-23,-16,-22,-34);
+  lamina.closePath();
+  const gradLamina=ctx.createLinearGradient(-24,0,21,0);
+  if(dourada){
+    gradLamina.addColorStop(0,"#fff3c4");gradLamina.addColorStop(.45,"#ffd166");
+    gradLamina.addColorStop(.8,"#e09f1f");gradLamina.addColorStop(1,"#b97a0c");
+  }else{
+    gradLamina.addColorStop(0,"#ffffff");gradLamina.addColorStop(.45,"#d7dee8");
+    gradLamina.addColorStop(.8,"#9fb0c3");gradLamina.addColorStop(1,"#6e7f94");
+  }
+  ctx.fillStyle=gradLamina;ctx.fill(lamina);
+  ctx.shadowBlur=0;ctx.shadowOffsetY=0;
+  // Brilho do fio
+  ctx.beginPath();ctx.moveTo(-3,90);
+  ctx.quadraticCurveTo(-18,52,-22,4);ctx.quadraticCurveTo(-23,-16,-22,-32);
+  ctx.strokeStyle=dourada?"rgba(255,250,220,.95)":"rgba(255,255,255,.95)";
+  ctx.lineWidth=3;ctx.lineCap="round";ctx.stroke();
+  // Sulco central da lâmina
+  ctx.beginPath();ctx.moveTo(6,-26);ctx.quadraticCurveTo(6,30,-1,72);
+  ctx.strokeStyle=dourada?"rgba(146,92,4,.45)":"rgba(90,108,130,.45)";
+  ctx.lineWidth=2.5;ctx.stroke();
+  // Contorno da lâmina
+  ctx.strokeStyle=dourada?"rgba(122,76,2,.55)":"rgba(52,66,84,.55)";
+  ctx.lineWidth=1.6;ctx.stroke(lamina);
+  // Virola (peça entre lâmina e cabo)
+  const gradVirola=ctx.createLinearGradient(-23,0,21,0);
+  gradVirola.addColorStop(0,dourada?"#ffe9a8":"#eef2f7");
+  gradVirola.addColorStop(1,dourada?"#c98a12":"#7d8ea3");
+  ctx.fillStyle=gradVirola;
+  ctx.beginPath();ctx.rect(-23,-46,44,13);ctx.fill();
+  ctx.strokeStyle="rgba(40,48,62,.5)";ctx.lineWidth=1.4;ctx.stroke();
+  // Cabo levemente afunilado, com topo arredondado
+  const cabo=new Path2D();
+  cabo.moveTo(-16,-46);
+  cabo.lineTo(-13,-86);cabo.quadraticCurveTo(-12,-96,0,-96);
+  cabo.quadraticCurveTo(12,-96,13,-86);cabo.lineTo(16,-46);
+  cabo.closePath();
+  const gradCabo=ctx.createLinearGradient(-16,0,16,0);
+  if(dourada){
+    gradCabo.addColorStop(0,"#8a4b16");gradCabo.addColorStop(.5,"#5d2f0d");
+    gradCabo.addColorStop(1,"#3c1d07");
+  }else{
+    gradCabo.addColorStop(0,"#4a3428");gradCabo.addColorStop(.5,"#2e2019");
+    gradCabo.addColorStop(1,"#1a120d");
+  }
+  ctx.fillStyle=gradCabo;ctx.fill(cabo);
+  ctx.strokeStyle="rgba(0,0,0,.55)";ctx.lineWidth=1.6;ctx.stroke(cabo);
+  // Rebites do cabo
+  for(const ry of [-82,-68,-54]){
+    ctx.beginPath();ctx.arc(0,ry,3.4,0,7);
+    ctx.fillStyle=dourada?"#ffd166":"#c8d2de";ctx.fill();
+    ctx.strokeStyle="rgba(0,0,0,.45)";ctx.lineWidth=1;ctx.stroke();
+  }
+  ctx.restore();
+}
+async function revelar(p){
+  let fonte;
+  try{ fonte=await carregarFoto(p.avatarUrl); }
+  catch(e){ fonte=avatarGerado(p.uniqueId); }
+  // A foto NUNCA fica limpa: ela para na grade de pixels do nível.
+  // Comentário = 32x32 = 1.024 pixels; seguir/presente aumenta a grade
+  // (mais pixels = foto mais nítida), mas continua pixelada no fim.
+  const grades={1:32,2:48,3:64,4:96,5:128};
+  const n=grades[p.nivel]||32, S=tela.width, cel=S/n;
+  const totalPixels=(n*n).toLocaleString("pt-BR");
+  const mini=document.createElement("canvas");mini.width=mini.height=n;
+  const mg=mini.getContext("2d");
+  const lado=Math.min(fonte.width,fonte.height);
+  mg.drawImage(fonte,(fonte.width-lado)/2,(fonte.height-lado)/2,lado,lado,0,0,n,n);
+  const pixels=mg.getImageData(0,0,n,n).data;
+  $("legenda").innerHTML=`@${escapeHtml(p.uniqueId)}`+
+    (p.presente?`<small>🎁 ${escapeHtml(p.presente)} — obrigado! Foto em ${totalPixels} pixels</small>`
+      :p.nivel>=2?`<small>❤️ seguiu a live! Foto em ${totalPixels} pixels</small>`
+      :`<small>💬 comentou na live! Foto em ${totalPixels} pixels</small>`);
+  const duracao=9000-(+$("velocidade").value)*700; // vel 1..10 -> 8.3s..2s
+  // Passadas verticais em número INTEIRO e ÍMPAR, sincronizadas com a
+  // duração: a faca desce e sobe alternando e a ÚLTIMA passada desce
+  // inteira até o fim (embaixo, na borda direita), sem parar na metade
+  // nem voltar de repente. Antes o sobe-e-desce era um seno solto do
+  // relógio, então o tempo acabava no meio da última passada.
+  let passadas=Math.max(3,Math.round(duracao/700));
+  if(passadas%2===0)passadas++;
+  let inicio=null, ultimoSom=0;
+  await new Promise((resolve)=>{
+    function quadro(agora){
+      if(inicio===null)inicio=agora;
+      const t=Math.min(1,(agora-inicio)/duracao);
+      const colunas=t>=1?n:Math.floor(t*n); // no fim, grade completa de pixels
+      ctx.fillStyle="#16162a";ctx.fillRect(0,0,S,S);
+      for(let j=0;j<n;j++)for(let i=0;i<colunas;i++){
+        const k=(j*n+i)*4;
+        ctx.fillStyle=`rgb(${pixels[k]},${pixels[k+1]},${pixels[k+2]})`;
+        ctx.fillRect(i*cel,j*cel,cel+1,cel+1);
+      }
+      // Posição da faca: x avança contínuo até a borda direita (x=S) e
+      // y completa passadas inteiras; em t=1 ela está no fim da última
+      // passada (embaixo), não na metade do caminho.
+      const x=t*S;
+      const fase=t*passadas;
+      const passada=Math.min(passadas-1,Math.floor(fase));
+      const dentro=t>=1?1:fase-passada;
+      const suave=dentro*dentro*(3-2*dentro); // acelera/freia nas pontas
+      const yFrac=passada%2===0?suave:1-suave; // par desce, ímpar sobe
+      const y=(0.08+0.84*yFrac)*S;
+      ctx.fillStyle=p.nivel>=5?"rgba(255,209,102,.85)":"rgba(0,242,234,.7)";
+      ctx.fillRect(Math.min(x,S-2)-2,0,4,S);
+      desenharFaca(x,y,p.nivel>=5);
+      if(t<1){
+        if(agora-ultimoSom>420){ultimoSom=agora;somCorte();}
+        requestAnimationFrame(quadro);
+      }else{
+        // Segura o quadro final com a faca já no fim da última passada,
+        // para dar tempo de ver ela chegar até o final antes de sair.
+        // A foto termina pixelada na grade do nível (ex.: comentário =
+        // 1.024 pixels); não desenha a foto original limpa por cima.
+        setTimeout(resolve,450);
+      }
+    }
+    requestAnimationFrame(quadro);
+  });
+  // Tira a faca e mostra só a foto pixelada completa no tempo de espera.
+  ctx.fillStyle="#16162a";ctx.fillRect(0,0,S,S);
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const k=(j*n+i)*4;
+    ctx.fillStyle=`rgb(${pixels[k]},${pixels[k+1]},${pixels[k+2]})`;
+    ctx.fillRect(i*cel,j*cel,cel+1,cel+1);
+  }
+  await new Promise(r=>setTimeout(r,2600));
+  $("legenda").innerHTML="";
+}
+// Tela inicial do palco
+(function(){const c=avatarGerado("railson4m");ctx.drawImage(c,0,0,tela.width,tela.height);
+ ctx.fillStyle="rgba(13,13,23,.55)";ctx.fillRect(0,0,tela.width,tela.height);
+ desenharFaca(tela.width/2,tela.height/2,false);
+ ctx.fillStyle="#fff";ctx.font="bold 44px system-ui";ctx.textAlign="center";
+ ctx.fillText("Comenta na live!",tela.width/2,tela.height-70);})();
+
+// ---------- Modo Teste (sem servidor) ----------
+const nomesTeste=["maria.clara","joao.pedro7","ana.beatriz","lucas.silva","gabi.souza","pedro.henrique"];
+let testeIdx=0;
+$("btnTeste").addEventListener("click",()=>{
+  const nome=nomesTeste[testeIdx++%nomesTeste.length];
+  const nivel=1+(testeIdx%5);
+  entrarNaFila({uniqueId:nome,nickname:nome,avatarUrl:avatarGerado(nome).toDataURL(),
+    nivel,presente:nivel>=3?(nivel>=5?"Galáxia":"Rosa")+" (teste)":null});
+  status("🧪 <b>Modo Teste:</b> participante de mentira na fila. Na live de verdade quem entra é quem comenta, segue ou manda presente.");
+});
+
+// ---------- Conexão com a live (via ponte) ----------
+let conectado=false, cursor=0, timerPoll=null;
+function nivelDoPresente(moedas){return moedas>=1000?5:moedas>=100?4:3;}
+function tratarEvento(ev){
+  if(ev.kind==="chat"&&$("optChat").checked)
+    entrarNaFila({uniqueId:ev.uniqueId,nickname:ev.nickname,avatarUrl:ev.avatarUrl,nivel:1,presente:null});
+  else if(ev.kind==="follow"&&$("optFollow").checked)
+    entrarNaFila({uniqueId:ev.uniqueId,nickname:ev.nickname,avatarUrl:ev.avatarUrl,nivel:2,presente:null});
+  else if(ev.kind==="gift")
+    entrarNaFila({uniqueId:ev.uniqueId,nickname:ev.nickname,avatarUrl:ev.avatarUrl,
+      nivel:nivelDoPresente((ev.coins||0)*(ev.repeatCount||1)),
+      presente:(ev.giftName||"Presente")+(ev.repeatCount>1?" x"+ev.repeatCount:"")});
+}
+async function poll(){
+  if(!conectado)return;
+  const usuario=$("usuario").value.replace(/^@+/,"").trim();
+  try{
+    const r=await fetch(`${PONTE}/poll?username=${encodeURIComponent(usuario)}&since=${cursor}`,
+      {signal:AbortSignal.timeout(20000)});
+    const dados=await r.json();
+    if(typeof dados.cursor==="number")cursor=dados.cursor;
+    if(dados.viewers)$("pillViewers").textContent="👀 "+dados.viewers;
+    if(dados.status==="live"){
+      status(`🟢 <b>Ao vivo em @${escapeHtml(usuario)}</b> — comenta, segue ou manda presente pra faca revelar tua foto!`);
+      (dados.events||[]).forEach(tratarEvento);
+      timerPoll=setTimeout(poll,1800);
+    }else{
+      status("⏳ "+escapeHtml(dados.message||`Esperando @${usuario} entrar ao vivo… o jogo conecta sozinho quando a live aparecer.`));
+      timerPoll=setTimeout(poll,12000);
+    }
+  }catch(e){
+    status("⚠️ Não consegui falar com a ponte agora. Confere o endereço no <b>config.js</b> e se a ponte está no ar — tentando de novo…");
+    timerPoll=setTimeout(poll,10000);
+  }
+}
+$("btnConectar").addEventListener("click",()=>{
+  salvar();
+  if(conectado){conectado=false;clearTimeout(timerPoll);
+    $("btnConectar").textContent="▶ Conectar na live";
+    status("Desconectado. Toca em Conectar quando estiver ao vivo.");return;}
+  if(!PONTE){status("⚠️ Falta o endereço da ponte no arquivo <b>config.js</b> (passo a passo no README). O <b>Modo Teste</b> já funciona sem ele.");return;}
+  conectado=true;cursor=0;
+  $("btnConectar").textContent="⏹ Desconectar";
+  status("Procurando a live…");
+  poll();
+});
+$("btnAjustes").addEventListener("click",()=>$("ajustes").classList.toggle("aberto"));
+$("btnOcultar").addEventListener("click",()=>document.body.classList.add("oculto"));
+$("btnMostrar").addEventListener("click",()=>document.body.classList.remove("oculto"));
+$("btnTelaCheia").addEventListener("click",()=>{
+  if(document.fullscreenElement)document.exitFullscreen();
+  else document.documentElement.requestFullscreen().catch(()=>{});
+});
+let promptInstalar=null;
+window.addEventListener("beforeinstallprompt",(e)=>{e.preventDefault();promptInstalar=e;$("btnInstalar").style.display="";});
+$("btnInstalar").addEventListener("click",async()=>{if(promptInstalar){promptInstalar.prompt();promptInstalar=null;}});
+if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
+  navigator.serviceWorker.register("sw.js").catch(()=>{});
+</script>
+</body>
+</html>
