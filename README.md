@@ -1,126 +1,87 @@
-# Jogo da Faca — Live TikTok
+# Jogos Live — Live TikTok 🎮
 
-A mesma tela do jogo no Muse: mesmos ícones, botões, ajustes, fila,
-prateleira de fotos reveladas e contadores. A faca corta em pixels e
-revela a foto de quem participa da tua live — quanto maior a
-participação, mais fino o corte. **No final, a foto aparece nítida:**
+Galeria com **três jogos interativos** pra live do TikTok, numa página só:
+**https://netmundo.github.io/jogos-live/**
 
-| Participação | Corte da faca |
-|---|---|
-| Comentário | 32×32 pixels (1.024 no total) |
-| Follow (seguir) | 40×40, passa na frente dos comentários |
-| Presente | fura a fila; quanto maior, mais fino — até 144×144, com faca dourada nos presentes de 100 moedas ou mais |
+| Jogo | Endereço | Como funciona |
+|---|---|---|
+| 🔪 **Jogo da Faca** | `/faca/` | A faca corta em pixels e revela a foto de quem participa. Comentário corta 32×32, follow 40×40, presente fura a fila e corta mais fino (até 144×144, faca dourada a partir de 100 moedas). No final a foto aparece **nítida**. Sem comentários, a faca para na última foto. |
+| 🖨️ **Jogo da Impressora** | `/impressora/` | O papel sai da impressora já revelando a foto **normal e nítida**. Comentário imprime **preto e branco**, follow com cor parcial, presente **colorido** furando a fila (presente grande deixa a impressora dourada). |
+| 🧩 **Jogo do Cubo Mágico** | `/cubo/` | Duas mãos montam o cubo 3D e a face vira a foto de quem participou. Comentário monta **preto e branco**, follow cor parcial, presente **colorido** mais rápido furando a fila (presente grande deixa o cubo dourado). |
 
-Curtidas sobem no contador e enchem a tela de corações. Sem ninguém na
-fila, a faca corta desenhos de aquecimento até alguém comentar.
+Nos três: fila de próximos participantes, prateleira de fotos reveladas,
+contadores de espectadores e curtidas, corações nas curtidas, modo
+**Teste**, ajustes com o **@railson4m** já preenchido (dá pra trocar, sem
+senha), trava de tela acesa e olhinho pra esconder os controles na live.
+O botão **‹ Galeria** volta pra escolha do jogo.
 
-São **duas partes**, e as duas são de graça:
+## Um servidor só pros três jogos
+
+São duas partes, e as duas são de graça:
 
 | Parte | O que é | Onde fica |
 |---|---|---|
-| **A tela do jogo** (`index.html` e companhia) | A página que tu abre no celular | GitHub Pages (deste repositório) |
-| **A ponte** (pasta `ponte/`) | Servidorzinho que entra na live e repassa comentários, follows, presentes e curtidas | Um serviço gratuito de servidor (ex.: Render) |
+| **A galeria e os jogos** (este repositório) | As páginas que tu abre no celular | GitHub Pages |
+| **A ponte** (pasta `ponte/`) | Servidorzinho que entra na live e repassa comentários, follows, presentes e curtidas pros três jogos | No notebook do Railson (kit `ponte-notebook`), exposta pelo túnel gratuito da Cloudflare |
 
-> Por que precisa da ponte? No Muse quem faz esse papel é o servidor do
-> próprio jogo; fora dele, o GitHub Pages só guarda a página e não roda
+> Por que precisa da ponte? O GitHub Pages só guarda as páginas e não roda
 > servidor, e o navegador do celular não consegue entrar sozinho na sala
 > da live. A ponte faz isso **sem senha e sem chave** — ela só lê o que
-> acontece na live pública. É a única diferença, e ela não aparece na tela.
+> acontece na live pública. **É a mesma ponte pros três jogos**: liga uma
+> vez e qualquer jogo da galeria conecta.
 
----
+## Ritual antes de cada live
 
-## Passo 1 — Criar o repositório e subir os arquivos
+1. No notebook (Lenovo com Linux Mint), abre o terminal na pasta do kit
+   `ponte-notebook` e roda **`./ligar.sh`**. Deixa o notebook na tomada e a
+   janela do terminal aberta durante a live.
+2. O script mostra um endereço `https://....trycloudflare.com` — **manda
+   esse endereço pro Ted no chat**. Ele cola no `config.js` (é o único
+   lugar que muda; o endereço do túnel muda a cada início) e confirma.
+3. No celular, abre **https://netmundo.github.io/jogos-live/** — o selinho
+   no topo mostra **"Ponte ligada ✓"** quando está tudo certo. Escolhe o
+   jogo, confere o @ nos ajustes e toca em **Conectar na live**.
+4. No TikTok: **LIVE → Jogos mobile**, escolhe um jogo **vertical**
+   (ex.: Wordscapes) pra live sair em retrato sem faixa preta, começa a
+   live, aceita compartilhar a tela e abre o jogo em tela cheia.
+5. Pra trocar de jogo no meio da live: **‹ Galeria** e toca no outro jogo.
+   A ponte continua ligada, não precisa religar nada.
 
-1. Entra no GitHub com tua conta (**netmundo**) e toca em **New repository**
-   (botão verde ou o **+** no topo).
-2. Nome do repositório: `jogo-da-faca` · deixa **Public** · **Create repository**.
-3. Na página do repositório novo, toca em **uploading an existing file**
-   (ou **Add file → Upload files**).
-4. Descompacta este ZIP no celular/computador e sobe **todos os arquivos e
-   pastas de dentro dele** (o `index.html`, o `config.js`, a pasta `icons`,
-   a pasta `ponte`, etc.) — sem a pasta de fora, direto na raiz.
-5. Toca em **Commit changes**.
+## Adicionar à tela inicial do celular
 
-> Se o repositório já existe (atualização), sobe os arquivos por cima dos
-> antigos do mesmo jeito (**Add file → Upload files**) e confirma o commit.
-> O `config.js` com o endereço da tua ponte pode ficar como está.
+1. Abre **https://netmundo.github.io/jogos-live/** no **Chrome** do celular.
+2. Menu **⋮ → Adicionar à tela inicial** (ou **Instalar app**).
+3. Pronto: **Jogos Live** vira um ícone e abre em tela cheia. (O atalho
+   antigo do Jogo da Faca pode apagar — o endereço mudou com a renomeação
+   do repositório de `jogo-da-faca` pra `jogos-live`.)
 
-## Passo 2 — Ligar o GitHub Pages (a tela do jogo no ar)
+## Estrutura do repositório
 
-1. No repositório, vai em **Settings → Pages**.
-2. Em **Build and deployment → Source**, escolhe **Deploy from a branch**.
-3. Em **Branch**, escolhe a branch do repositório e a pasta **/ (root)**.
-   Toca em **Save**.
-4. Espera 1–2 minutos. O endereço do jogo vai ser:
-   `https://netmundo.github.io/jogo-da-faca/`
-5. Abre esse endereço no celular: o jogo já abre igual ao do Muse e o
-   botão **Teste** já funciona. Pra conectar na live de verdade, falta a
-   ponte (passo 3).
-
-## Passo 3 — Hospedar a ponte de graça (Render)
-
-1. Cria uma conta gratuita em **render.com** entrando com o GitHub
-   (**Sign in with GitHub**) e autoriza o acesso ao repositório `jogo-da-faca`.
-2. No painel do Render: **New → Blueprint** e escolhe o repositório
-   `jogo-da-faca`. O arquivo `ponte/render.yaml` já configura tudo sozinho
-   (serviço gratuito chamado `jogo-da-faca-ponte`).
-3. Toca em **Apply** e espera o deploy terminar (alguns minutos).
-4. O endereço da ponte aparece no topo da página do serviço, algo como:
-   `https://jogo-da-faca-ponte.onrender.com`
-   Abre esse endereço no navegador: tem que aparecer
-   `{"ok":true,"servico":"ponte do Jogo da Faca",...}`.
-
-> No plano gratuito o Render "dorme" a ponte depois de uns 15 minutos
-> sem uso. Na primeira conexão do dia ela pode demorar ~1 minuto pra
-> acordar — abre o endereço da ponte no navegador um pouquinho antes da
-> live pra ela já estar acordada.
-
-## Passo 4 — Colar o endereço da ponte no jogo
-
-1. No GitHub, abre o arquivo **`config.js`** do repositório e toca no
-   lápis pra editar.
-2. Na linha `window.PONTE_URL = "";` cola o endereço da tua ponte entre
-   as aspas, assim:
-   `window.PONTE_URL = "https://jogo-da-faca-ponte.onrender.com";`
-   (é o **único** lugar que precisa editar — sem barra no final)
-3. **Commit changes**. Em 1–2 minutos o jogo já conecta na live.
-
-## Passo 5 — Adicionar à tela inicial do celular
-
-1. Abre `https://netmundo.github.io/jogo-da-faca/` no **Chrome** do celular.
-2. Menu **⋮ → Adicionar à tela inicial** (ou **Instalar app**, se aparecer).
-3. Pronto: o Jogo da Faca vira um ícone na tela inicial e abre em tela
-   cheia, como aplicativo.
-
-## Passo 6 — Usar na live
-
-1. No TikTok: **LIVE → Mobile gaming** e escolhe o Jogo da Faca da tela
-   inicial pra ele aparecer na live.
-2. Abre o jogo, confere teu **@** nos ajustes (o ícone de ajustes da
-   barra de baixo; já vem `@railson4m` preenchido, dá pra trocar — sem
-   senha) e toca em **Conectar na live**.
-3. Se tu ainda não estiver ao vivo, o jogo fica **ESPERANDO A LIVE** e
-   conecta sozinho quando a live aparecer.
-4. Pra testar antes, coloca o @ de qualquer pessoa que esteja em live
-   pública — o jogo reage à live dela. Depois volta pro teu @.
-5. Toca no olhinho pra esconder os controles durante a live; o botão de
-   ajuda (o **?**) explica tudo dentro do próprio jogo.
-
----
+```
+index.html            galeria (escolha do jogo + status da ponte)
+config.js             endereço da ponte (window.PONTE_URL) — único arquivo que muda por live
+faca/index.html       Jogo da Faca
+impressora/index.html Jogo da Impressora
+cubo/index.html       Jogo do Cubo Mágico
+ponte/server.js       a ponte (um servidor pros três jogos)
+icons/                ícones do aplicativo
+manifest.webmanifest  manifesto do app instalável
+sw.js                 service worker (abertura rápida)
+```
 
 ## Problemas comuns
 
-- **"Falta o endereço da ponte"** → o passo 4 ainda não foi feito, ou o
-  GitHub Pages ainda não atualizou (espera 2 min e recarrega).
+- **"Ponte desligada" na galeria** → o `./ligar.sh` não está rodando no
+  notebook, ou o endereço do túnel mudou e o `config.js` ainda está com o
+  antigo. Roda o script e manda o endereço novo pro Ted.
 - **Conectou mas ninguém entra na fila** → confere se o @ nos ajustes é o
   da live que está no ar e se "Comentário entra na fila" / "Follow entra
-  na fila" estão ligados nos ajustes.
-- **A primeira conexão demora** → é a ponte acordando no plano gratuito
-  (passo 3). Abre o endereço dela antes da live.
-- **A consulta não enxerga minha conta** → acontece com conta
-  privada/regional. Não quer dizer que o @ esteja errado: entra na live
-  primeiro que o jogo conecta quando a sala aparecer.
-- **A tela abriu na versão antiga** → fecha e abre o jogo de novo; a
-  página nova substitui a antiga sozinha quando há internet.
-
-Feito com o Ted
+  na fila" estão ligados.
+- **A imagem fica em cima com faixa preta embaixo pros espectadores** →
+  na hora de começar a live em Jogos mobile, escolhe um jogo vertical
+  (ex.: Wordscapes) ou a orientação Retrato/Vertical.
+- **A tela do celular apaga na live** → o jogo tem trava de tela acesa ao
+  conectar/testar; mesmo assim deixa o celular na tomada e desliga a
+  economia de energia durante a live.
+- **Só quero testar** → botão **Teste** em qualquer jogo funciona sem
+  ponte e sem live.

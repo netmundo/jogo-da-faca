@@ -1,8 +1,9 @@
-// Service worker simples: guarda a tela do jogo para abrir rápido
-// e funcionar como aplicativo instalado. A live precisa de internet.
-const CACHE = "jogo-da-faca-v5";
-const ARQUIVOS = ["./", "./index.html", "./config.js", "./manifest.webmanifest",
-  "./icons/icon-192.png", "./icons/icon-512.png"];
+// Service worker da galeria Jogos Live: guarda as telas para abrir
+// rápido e funcionar como aplicativo instalado. A live precisa de internet.
+const CACHE = "jogos-live-v1";
+const ARQUIVOS = ["./", "./index.html", "./faca/", "./faca/index.html",
+  "./impressora/", "./impressora/index.html", "./cubo/", "./cubo/index.html",
+  "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
 });
