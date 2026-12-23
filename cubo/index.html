@@ -571,7 +571,8 @@ followEnabled:store.get("cubo_follow","1")!=="0",
 soundEnabled:store.get("cubo_som","1")!=="0",
 completedTotal:parseInt(store.get("cubo_feitas","0"),10)||0,
 connState:"off",connDetail:"",testMode:false,showControls:true,sheet:"none",
-current:null,queue:[],shelf:[],likes:0,viewers:null,pieces:0,revealed:false};
+current:null,queue:[],shelf:[],likes:0,viewers:null,pieces:0,revealed:false,
+scrambling:false};
 const queueRef=[];let currentRef=null,busy=false;
 const cooldown=new Map(),avatarCache=new Map();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
@@ -582,8 +583,10 @@ const sound=new SoundBox();
 const FACE_COLORS={right:"#e5383b",left:"#ff7b00",top:"#f8f9fa",
 bottom:"#ffd60a",back:"#2563eb",front:"#22a355"};
 /* Estado visual do cubo/mãos, interpolado a cada frame */
-const E={img:null,cubies:null,move:null,turn:null,landedAt:{},
-gripOpen:0,revealFrac:0,particles:[],golden:false,revealAt:0};
+const E={img:null,imgPrev:null,blend:1,blendT0:0,blendDur:1,
+filter:"none",filterPrev:"none",cubies:null,move:null,turn:null,landedAt:{},
+gripOpen:0,revealFrac:0,unrevealAt:0,particles:[],golden:false,revealAt:0,
+history:[]};
 E.cubies=solvedCube();
 function persistSettings(){
 store.set("cubo_usuario",S.username);
@@ -621,7 +624,8 @@ title.className="font-display";
 title.innerHTML='<span class="at">@</span>'+esc(p.uniqueId);
 sub.innerHTML=esc(triggerText(p))+" · "+
 `<span class="${p.golden?"gold":""}">${esc(modeText(p))}</span>`+
-(S.revealed?" · foto montada!":` · montando ${progressPct()}%`);
+(S.revealed?" · foto montada!":S.scrambling?" · embaralhando o cubo…":
+` · montando ${progressPct()}%`);
 }else{
 title.className="font-display warmup";
 title.textContent="Comenta que tua foto aparece!";
@@ -898,23 +902,50 @@ const totalMs=Math.max(3200,base*queueBoost*triggerBoost);
 return Math.max(300,totalMs/nMoves);}
 async function mountParticipant(p,interruptible){
 const img=await resolveParticipantImage(p);
-currentRef=p;S.current={...p};S.revealed=false;
-const nMoves=moveCountFor(p);
-const scramble=makeScramble(nMoves);
-E.img=img;E.cubies=scramble.cubies;E.move=null;E.turn=null;
+const hadPhoto=!!E.img;
+currentRef=p;S.current={...p};S.revealed=false;S.scrambling=true;
+/* Transição sem corte seco: a foto anterior sai e a próxima entra
+   nas peças (blend) enquanto as mãos embaralham o cubo de verdade. */
+E.imgPrev=E.img;E.filterPrev=E.filter;
+E.img=img;E.filter=filterFor(p);
+E.blend=0;E.blendT0=performance.now();E.blendDur=1;
+E.move=null;E.turn=null;
 E.golden=p.golden;E.particles=[];E.landedAt={};
-E.gripOpen=0;E.revealFrac=0;
+E.unrevealAt=performance.now(); /* cubo volta da frente pro ângulo 3D */
 S.pieces=piecesHome(E.cubies);
 renderBanner();
-await sleep(420); /* mostra o cubo embaralhado antes de montar */
-const dur=moveDurMs(p,scramble.solution.length||1);
-for(const move of scramble.solution){
+/* Mãos voltam a segurar o cubo (fecham a pegada) antes de embaralhar */
+await sleep(hadPhoto?560:220);
+const nMoves=moveCountFor(p);
+const scrambleMoves=makeScrambleMoves(nMoves,E.cubies);
+const solveDur=moveDurMs(p,nMoves+E.history.length);
+const scrambleDur=clamp(Math.round(solveDur*0.42),150,240);
+E.blendT0=performance.now();
+E.blendDur=Math.max(1,scrambleMoves.length*(scrambleDur+24));
+for(const move of scrambleMoves){
+if(interruptible&&queueRef.length>0){
+E.move=null;E.turn=null;S.scrambling=false;E.blend=1;return false;}
+E.move={...move,raw:0,t0:performance.now(),dur:scrambleDur,flicked:false};
+E.turn=E.move;
+await sleep(scrambleDur);
+applyTracked(move);
+E.move=null;E.turn=null;
+S.pieces=piecesHome(E.cubies);
+if(S.soundEnabled)sound.click(p.golden);
+renderBanner();
+await sleep(24); /* regrip curtinho: ritmo de embaralhamento */}
+E.blend=1;E.imgPrev=null;S.scrambling=false;
+renderBanner();
+await sleep(300); /* mostra o cubo embaralhado antes de montar */
+const solution=solutionFromHistory();
+const dur=moveDurMs(p,solution.length||1);
+for(const move of solution){
 if(interruptible&&queueRef.length>0){E.move=null;E.turn=null;return false;}
 const before=piecesHome(E.cubies);
 E.move={...move,raw:0,t0:performance.now(),dur,flicked:false};
 E.turn=E.move;
 await sleep(dur);
-applyMove(E.cubies,move);
+applyTracked(move);
 E.move=null;E.turn=null;
 const after=piecesHome(E.cubies);
 if(after>before){
@@ -1017,20 +1048,37 @@ const col=st.tile%3,row=Math.floor(st.tile/3);
 if(st.n[2]===1&&st.u[1]===-1&&cubie.pos[0]===col-1&&cubie.pos[1]===row-1)
 home++;}
 return home;}
-function makeScramble(n){
+/* Gera os giros do embaralhamento para ANIMAR a partir do estado
+   atual do cubo (normalmente resolvido, com a foto anterior alinhada):
+   simula numa cópia e só aceita se poucas peças ficarem em casa. */
+function makeScrambleMoves(n,baseCubies){
+let best=null,bestHome=99;
 for(let attempt=0;attempt<40;attempt++){
-const cubies=solvedCube();const moves=[];let lastAxis=-1;
+const cubies=JSON.parse(JSON.stringify(baseCubies));
+const moves=[];let lastAxis=-1;
 for(let i=0;i<n;i++){
 let axis;do{axis=Math.floor(Math.random()*3);}while(axis===lastAxis);
 lastAxis=axis;
 const move={axis,layer:Math.random()<0.5?-1:1,
 dir:Math.random()<0.5?-1:1};
 moves.push(move);applyMove(cubies,move);}
-if(piecesHome(cubies)<=4)
-return{cubies,solution:moves.slice().reverse()
-.map((m)=>({axis:m.axis,layer:m.layer,dir:-m.dir}))};}
-const cubies=solvedCube();
-return{cubies,solution:[]};}
+const home=piecesHome(cubies);
+if(home<bestHome){bestHome=home;best=moves;}
+if(home<=4)return moves;}
+return best||[];}
+/* Aplica um giro no cubo da tela registrando no histórico líquido:
+   giro que desfaz o anterior cancela, então a solução a partir de
+   qualquer estado (inclusive aquecimento interrompido) é só inverter
+   o histórico de trás pra frente. */
+function applyTracked(move){
+applyMove(E.cubies,move);
+const last=E.history[E.history.length-1];
+if(last&&last.axis===move.axis&&last.layer===move.layer&&
+last.dir===-move.dir)E.history.pop();
+else E.history.push({axis:move.axis,layer:move.layer,dir:move.dir});}
+function solutionFromHistory(){
+return E.history.slice().reverse()
+.map((m)=>({axis:m.axis,layer:m.layer,dir:-m.dir}));}
 /* Física do giro aprovada: wind-up, flick com overshoot, acomodação */
 function turnProgress(t){
 if(t<0.15)return-0.055*(1-Math.pow(1-t/0.15,3));
@@ -1399,20 +1447,33 @@ const ccy=face.corners.reduce((s,c)=>s+c[1],0)/4;
 const inner=face.corners.map((c)=>[ccx+(c[0]-ccx)*inset,
 ccy+(c[1]-ccy)*inset]);
 const radius=13*(1-reveal*0.55);
-const isPhoto=face.st.tile>=0&&img;
+const isPhoto=face.st.tile>=0&&(img||E.imgPrev);
 if(isPhoto){
 const col=face.st.tile%3,row=Math.floor(face.st.tile/3);
-const cell=side/3,m=0.75;
-const tsx=sx0+col*cell+m,tsy=sy0+row*cell+m;
+const drawTile=(tileImg,filter,alpha)=>{
+if(!tileImg||alpha<=0)return;
+const tSide=Math.min(tileImg.naturalWidth,tileImg.naturalHeight);
+const tSx=(tileImg.naturalWidth-tSide)/2;
+const tSy=(tileImg.naturalHeight-tSide)/2;
+const cell=tSide/3,m=0.75;
+const tsx=tSx+col*cell+m,tsy=tSy+row*cell+m;
 const tsw=cell-2*m,tsh=cell-2*m;
+ctx.save();ctx.globalAlpha=alpha;ctx.filter=filter;
+texturedTriangle(ctx,tileImg,tsx,tsy,tsw,tsh,
+inner[0],inner[1],inner[2],0,0,1,0,1,1);
+texturedTriangle(ctx,tileImg,tsx,tsy,tsw,tsh,
+inner[0],inner[2],inner[3],0,0,1,1,0,1);
+ctx.restore();};
 ctx.save();
 roundQuad(ctx,inner,radius);ctx.clip();
-ctx.filter=filterFor(S.current);
-texturedTriangle(ctx,img,tsx,tsy,tsw,tsh,
-inner[0],inner[1],inner[2],0,0,1,0,1,1);
-texturedTriangle(ctx,img,tsx,tsy,tsw,tsh,
-inner[0],inner[2],inner[3],0,0,1,1,0,1);
-ctx.filter="none";
+if(E.blend<1){
+/* embaralhando: foto anterior sai, próxima entra nas peças */
+if(E.imgPrev)drawTile(E.imgPrev,E.filterPrev,1);
+else{ctx.fillStyle=shadeColor(face.st.color,intensity);
+ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);}
+drawTile(img,E.filter,E.blend);
+}else drawTile(img,E.filter,1);
+ctx.filter="none";ctx.globalAlpha=1;
 ctx.fillStyle=`rgba(10,4,24,${Math.max(0,(1.02-intensity)*0.42)})`;
 ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
 const gloss=ctx.createLinearGradient(inner[0][0],inner[0][1],
@@ -1480,8 +1541,14 @@ canvas.width=pw;canvas.height=ph;}
 const ctx=canvas.getContext("2d");
 if(!ctx)return;
 const now=performance.now();
-/* reveal e abertura das mãos suavizados por frame */
-E.revealFrac=S.revealed?clamp((now-E.revealAt)/950,0,1):0;
+/* reveal e abertura das mãos suavizados por frame; ao embaralhar,
+   o cubo sai da frente e volta pro ângulo 3D sem corte seco */
+if(S.revealed)E.revealFrac=clamp((now-E.revealAt)/950,0,1);
+else if(E.unrevealAt){
+E.revealFrac=clamp(1-(now-E.unrevealAt)/520,0,1);
+if(E.revealFrac<=0)E.unrevealAt=0;}
+else E.revealFrac=0;
+if(E.blend<1)E.blend=clamp((now-E.blendT0)/E.blendDur,0,1);
 const gripTarget=S.revealed?1:0;
 E.gripOpen+=(gripTarget-E.gripOpen)*0.055;
 if(E.move){
