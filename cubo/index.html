@@ -582,9 +582,17 @@ const sound=new SoundBox();
    na tela "Carregando o jogo…"). */
 const FACE_COLORS={right:"#e5383b",left:"#ff7b00",top:"#f8f9fa",
 bottom:"#ffd60a",back:"#2563eb",front:"#22a355"};
+/* Cor clássica de cada peça da face da foto: é o que aparece quando o
+   embaralhamento termina e o cubo fica só em cores (vermelho, amarelo,
+   azul, laranja, verde, branco), antes de encontrar a próxima foto. */
+const TILE_COLORS=["#e5383b","#ffd60a","#2563eb",
+"#ff7b00","#22a355","#f8f9fa",
+"#2563eb","#e5383b","#ffd60a"];
 /* Estado visual do cubo/mãos, interpolado a cada frame */
-const E={img:null,imgPrev:null,blend:1,blendT0:0,blendDur:1,
+const E={img:null,imgPrev:null,phase:"idle",
+colorFrac:1,colorFrom:1,colorT0:0,colorDur:1,
 filter:"none",filterPrev:"none",cubies:null,move:null,turn:null,landedAt:{},
+foundAt:{},prevFoundAt:{},
 gripOpen:0,revealFrac:0,unrevealAt:0,particles:[],golden:false,revealAt:0,
 history:[]};
 E.cubies=solvedCube();
@@ -902,13 +910,25 @@ const totalMs=Math.max(3200,base*queueBoost*triggerBoost);
 return Math.max(300,totalMs/nMoves);}
 async function mountParticipant(p,interruptible){
 const img=await resolveParticipantImage(p);
-const hadPhoto=!!E.img;
+const hadPhoto=!!(E.img||E.imgPrev);
 currentRef=p;S.current={...p};S.revealed=false;S.scrambling=true;
-/* Transição sem corte seco: a foto anterior sai e a próxima entra
-   nas peças (blend) enquanto as mãos embaralham o cubo de verdade. */
+/* Transição do Railson, sem corte seco: as mãos embaralham a foto
+   ANTERIOR (a que acabou de fechar alinhada); conforme embaralha, o
+   cubo fica só nas cores clássicas; aí a montagem vai encontrando as
+   peças da PRÓXIMA foto até fechar nítida. Se o aquecimento foi
+   interrompido no meio do embaralhamento, a foto anterior continua
+   sendo a mesma e as cores seguem de onde pararam. Se foi interrompido
+   no meio da montagem, só as peças já encontradas daquela foto entram
+   no embaralhamento (nada de foto aparecendo do nada). */
+if(E.phase!=="scramble"){
 E.imgPrev=E.img;E.filterPrev=E.filter;
-E.img=img;E.filter=filterFor(p);
-E.blend=0;E.blendT0=performance.now();E.blendDur=1;
+E.prevFoundAt={...E.foundAt};
+E.colorFrom=E.img?0:1;E.colorFrac=E.colorFrom;}
+else E.colorFrom=E.colorFrac;
+E.phase="scramble";
+/* congela as cores enquanto as mãos voltam a segurar o cubo */
+E.colorT0=performance.now();E.colorDur=1e9;
+E.img=img;E.filter=filterFor(p);E.foundAt={};
 E.move=null;E.turn=null;
 E.golden=p.golden;E.particles=[];E.landedAt={};
 E.unrevealAt=performance.now(); /* cubo volta da frente pro ângulo 3D */
@@ -920,11 +940,11 @@ const nMoves=moveCountFor(p);
 const scrambleMoves=makeScrambleMoves(nMoves,E.cubies);
 const solveDur=moveDurMs(p,nMoves+E.history.length);
 const scrambleDur=clamp(Math.round(solveDur*0.42),150,240);
-E.blendT0=performance.now();
-E.blendDur=Math.max(1,scrambleMoves.length*(scrambleDur+24));
+E.colorT0=performance.now();
+E.colorDur=Math.max(1,scrambleMoves.length*(scrambleDur+24));
 for(const move of scrambleMoves){
 if(interruptible&&queueRef.length>0){
-E.move=null;E.turn=null;S.scrambling=false;E.blend=1;return false;}
+E.move=null;E.turn=null;S.scrambling=false;return false;}
 E.move={...move,raw:0,t0:performance.now(),dur:scrambleDur,flicked:false};
 E.turn=E.move;
 await sleep(scrambleDur);
@@ -934,9 +954,21 @@ S.pieces=piecesHome(E.cubies);
 if(S.soundEnabled)sound.click(p.golden);
 renderBanner();
 await sleep(24); /* regrip curtinho: ritmo de embaralhamento */}
-E.blend=1;E.imgPrev=null;S.scrambling=false;
+/* Embaralhou tudo: cubo só nas cores clássicas, sem foto nenhuma */
+E.colorFrac=1;E.imgPrev=null;E.prevFoundAt={};
+E.phase="colors";S.scrambling=false;
 renderBanner();
-await sleep(300); /* mostra o cubo embaralhado antes de montar */
+await sleep(300); /* mostra o cubo só em cores antes de montar */
+E.phase="solve";
+/* Peças que já nascem em casa são as primeiras encontradas */
+for(const cubie of E.cubies)for(const st of cubie.stickers){
+if(st.tile<0)continue;
+const col=st.tile%3,row=Math.floor(st.tile/3);
+if(st.n[2]===1&&st.u[1]===-1&&cubie.pos[0]===col-1&&
+cubie.pos[1]===row-1&&!E.foundAt[st.tile])
+E.foundAt[st.tile]=performance.now();}
+S.pieces=Object.keys(E.foundAt).length;
+renderBanner();
 const solution=solutionFromHistory();
 const dur=moveDurMs(p,solution.length||1);
 for(const move of solution){
@@ -948,19 +980,22 @@ await sleep(dur);
 applyTracked(move);
 E.move=null;E.turn=null;
 const after=piecesHome(E.cubies);
-if(after>before){
 const now=performance.now();
 for(const cubie of E.cubies)for(const st of cubie.stickers){
 if(st.tile<0)continue;
 const col=st.tile%3,row=Math.floor(st.tile/3);
 if(st.n[2]===1&&st.u[1]===-1&&cubie.pos[0]===col-1&&
-cubie.pos[1]===row-1&&!E.landedAt[st.tile])
-E.landedAt[st.tile]=now;}}
-S.pieces=after;
+cubie.pos[1]===row-1){
+/* achou a peça da próxima foto: ela aparece e fica */
+if(!E.foundAt[st.tile])E.foundAt[st.tile]=now;
+if(after>before&&!E.landedAt[st.tile])E.landedAt[st.tile]=now;}}
+S.pieces=Object.keys(E.foundAt).length;
 if(S.soundEnabled)sound.click(p.golden);
 renderBanner();
 await sleep(38); /* pausa de regrip entre movimentos */}
 /* Fechou: cubo vira de frente, frestas somem, mãos abrem e saem */
+for(let t=0;t<9;t++)if(!E.foundAt[t])E.foundAt[t]=performance.now();
+E.phase="reveal";
 S.pieces=9;S.revealed=true;E.revealAt=performance.now();
 spawnParticles();
 if(S.soundEnabled&&p.trigger!=="warmup")sound.pop();
@@ -1466,13 +1501,21 @@ inner[0],inner[2],inner[3],0,0,1,1,0,1);
 ctx.restore();};
 ctx.save();
 roundQuad(ctx,inner,radius);ctx.clip();
-if(E.blend<1){
-/* embaralhando: foto anterior sai, próxima entra nas peças */
-if(E.imgPrev)drawTile(E.imgPrev,E.filterPrev,1);
-else{ctx.fillStyle=shadeColor(face.st.color,intensity);
-ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);}
-drawTile(img,E.filter,E.blend);
-}else drawTile(img,E.filter,1);
+/* base sempre na cor clássica da peça */
+ctx.fillStyle=shadeColor(TILE_COLORS[face.st.tile],intensity);
+ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
+if(E.phase==="scramble"){
+/* embaralhando a foto ANTERIOR: ela vai sumindo nas cores clássicas
+   conforme os giros embaralham tudo (só as peças que estavam
+   encontradas dela, se a montagem anterior foi interrompida) */
+if(E.imgPrev&&E.prevFoundAt[face.st.tile])
+drawTile(E.imgPrev,E.filterPrev,
+1-smoothstep(0.3,1,E.colorFrac));
+}else if(E.phase!=="colors"){
+/* montando: só aparece a peça da próxima foto já encontrada;
+   o resto continua só em cores até ser achado */
+const foundAt=E.foundAt[face.st.tile];
+if(foundAt)drawTile(img,E.filter,clamp((now-foundAt)/350,0,1));}
 ctx.filter="none";ctx.globalAlpha=1;
 ctx.fillStyle=`rgba(10,4,24,${Math.max(0,(1.02-intensity)*0.42)})`;
 ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
@@ -1548,7 +1591,9 @@ else if(E.unrevealAt){
 E.revealFrac=clamp(1-(now-E.unrevealAt)/520,0,1);
 if(E.revealFrac<=0)E.unrevealAt=0;}
 else E.revealFrac=0;
-if(E.blend<1)E.blend=clamp((now-E.blendT0)/E.blendDur,0,1);
+if(E.phase==="scramble"&&E.colorFrac<1)
+E.colorFrac=E.colorFrom+(1-E.colorFrom)*
+clamp((now-E.colorT0)/E.colorDur,0,1);
 const gripTarget=S.revealed?1:0;
 E.gripOpen+=(gripTarget-E.gripOpen)*0.055;
 if(E.move){
