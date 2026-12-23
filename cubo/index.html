@@ -78,12 +78,6 @@ border-radius:999px;padding:6px 16px;font-size:14px;line-height:20px;font-weight
 box-shadow:0 10px 15px rgba(0,0,0,.3);background:#fff;color:#000}
 .toast.gift{background:var(--gold)}
 .toast.follow{background:var(--cyan)}
-#wakeBadge{position:absolute;top:6px;right:10px;z-index:21;display:inline-flex;
-align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:11px;
-line-height:16px;font-weight:800;background:rgba(0,0,0,.5);color:#7dffb0;
-backdrop-filter:blur(6px);pointer-events:none}
-#wakeBadge .dot{width:7px;height:7px;border-radius:999px;background:#2fe673;
-box-shadow:0 0 8px #2fe673}
 #revealedName{position:absolute;left:0;right:0;bottom:2px;z-index:20;text-align:center;
 font-size:24px;line-height:32px;color:#fff;pointer-events:none;
 filter:drop-shadow(0 2px 10px rgba(0,0,0,.9))}
@@ -216,7 +210,6 @@ font-size:14px;line-height:1.625}
 <canvas id="tela" aria-label="Duas mãos montando um cubo mágico com a foto de quem participa"></canvas>
 <div id="hearts"></div>
 <div id="toasts"></div>
-<span id="wakeBadge" hidden><span class="dot"></span>tela acesa</span>
 <p id="revealedName" class="font-display animate-pop-in" hidden></p>
 </div></div>
 <div id="progressBand" aria-hidden="true">
@@ -781,15 +774,14 @@ S.connState=state;if(detail!==undefined)S.connDetail=detail;
 renderHeader();renderQueue();renderControls();}
 function stopConnection(){
 pollGeneration+=1;setConn("off","");}
-/* Trava de tela acesa, com selinho e reacquire ao voltar pra aba */
+/* Trava de tela acesa (sem selinho na tela) e reacquire ao voltar pra aba */
 let wakeLock=null;
 async function requestWakeLock(){
 try{
 if(wakeLock&&!wakeLock.released)return;
 if(navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");
-$("wakeBadge").hidden=false;
 wakeLock.addEventListener("release",()=>{wakeLock=null;
-$("wakeBadge").hidden=true;});}
+});}
 }catch(e){}}
 document.addEventListener("visibilitychange",()=>{
 if(document.visibilityState==="visible")void requestWakeLock();});
