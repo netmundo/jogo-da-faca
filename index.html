@@ -834,11 +834,15 @@ S.connState=state;if(detail!==undefined)S.connDetail=detail;
 renderHeader();renderQueue();renderControls();}
 function stopConnection(){
 pollGeneration+=1;setConn("off","");}
+let wakeLock=null;
 async function requestWakeLock(){
 try{
-const nav=navigator;
-if(nav.wakeLock)await nav.wakeLock.request("screen");
+if(wakeLock&&!wakeLock.released)return;
+if(navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");
+wakeLock.addEventListener("release",()=>{wakeLock=null;});}
 }catch(e){}}
+document.addEventListener("visibilitychange",()=>{
+if(document.visibilityState==="visible")void requestWakeLock();});
 /* Fora do Muse, quem entra na sala da live é a ponte: a página busca os
    eventos nela de tempos em tempos. Na tela, os estados e textos são os
    mesmos do Space. */
