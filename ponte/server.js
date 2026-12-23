@@ -116,52 +116,78 @@ function parseEvents(payload, seen) {
   return { events, viewers, needAck: num(result, 9) === 1, ackText: str(result, 5) || "-" };
 }
 
-// ---------- Passe anônimo (ttwid) ----------
-let cachedTtwid = null;
-async function fetchTtwid(force = false) {
-  if (!force && cachedTtwid && Date.now() - cachedTtwid.at < 30 * 60_000) return cachedTtwid.value;
+// ---------- Passe anônimo (cookies do visitante) ----------
+// Sem os cookies anônimos, a consulta de descoberta feita de servidor
+// (IP de datacenter) volta vazia/negada e a live "não aparece", mesmo
+// estando no ar. Por isso TODA consulta (descoberta e entrada na sala)
+// leva o conjunto de cookies que a página inicial entrega a qualquer
+// visitante — sem login, sem senha.
+let cachedCookies = null;
+async function fetchCookies(force = false) {
+  if (!force && cachedCookies && Date.now() - cachedCookies.at < 30 * 60_000) return cachedCookies.value;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
       const res = await fetch("https://www.tiktok.com/", {
-        headers: { "User-Agent": UA, Referer: "https://www.tiktok.com/" },
+        headers: browserHeaders(),
         signal: AbortSignal.timeout(10000),
       });
-      const cookies = res.headers.getSetCookie?.() ?? [];
-      for (const cookie of cookies) {
-        const pair = cookie.split(";")[0] ?? "";
-        if (pair.startsWith("ttwid=") && pair.length > 6) {
-          cachedTtwid = { value: pair.slice(6), at: Date.now() };
-          return cachedTtwid.value;
-        }
+      const pairs = (res.headers.getSetCookie?.() ?? [])
+        .map((c) => (c.split(";")[0] ?? "").trim())
+        .filter((p) => p.includes("=") && p.length > 3);
+      if (pairs.some((p) => p.startsWith("ttwid="))) {
+        cachedCookies = { value: pairs.join("; "), at: Date.now() };
+        return cachedCookies.value;
       }
     } catch { /* tenta de novo */ }
   }
-  return null;
+  return cachedCookies?.value ?? null;
+}
+function browserHeaders(extra = {}) {
+  return {
+    "User-Agent": UA,
+    Referer: "https://www.tiktok.com/",
+    "Accept-Language": "pt-BR,pt;q=0.9,en;q=0.8",
+    Accept: "application/json, text/plain, */*",
+    "sec-ch-ua": '"Chromium";v="155", "Google Chrome";v="155", "Not-A.Brand";v="24"',
+    "sec-ch-ua-mobile": "?0",
+    "sec-ch-ua-platform": '"macOS"',
+    ...extra,
+  };
 }
 
 // ---------- Descobrir a sala da live pelo @ ----------
 function escapeRegExp(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
 function unescapeJson(s) { try { return JSON.parse(`"${s}"`); } catch { return s; } }
-async function resolveViaApi(username) {
+let lastDiag = null; // resumo da última descoberta, sem cookies/segredos
+async function resolveViaApi(username, cookies) {
   const url = `https://www.tiktok.com/api-live/user/room/?aid=1988&uniqueId=${encodeURIComponent(username)}&sourceType=54`;
-  const res = await fetch(url, { headers: { "User-Agent": UA, Referer: "https://www.tiktok.com/" }, signal: AbortSignal.timeout(10000) });
-  if (!res.ok) return null;
+  const res = await fetch(url, {
+    headers: browserHeaders(cookies ? { Cookie: cookies } : {}),
+    signal: AbortSignal.timeout(10000),
+  });
   const json = await res.json().catch(() => null);
-  if (!json || json.statusCode === 19881007 || json.message === "user_not_found") return null;
-  const data = json.data; if (!data) return null;
-  const user = data.user ?? {}, liveRoom = data.liveRoom ?? {};
+  const data = json?.data ?? null;
+  const user = data?.user ?? {}, liveRoom = data?.liveRoom ?? {};
+  lastDiag = { via: "api", http: res.status, statusCode: json?.statusCode ?? null,
+    userStatus: user.status ?? null, liveStatus: liveRoom.status ?? null,
+    message: json?.message ?? null, at: new Date().toISOString() };
+  if (!res.ok || !json || json.statusCode === 19881007 || json.message === "user_not_found") return null;
+  if (!data) return null;
   const roomIdRaw = liveRoom.roomId ?? user.roomId;
   const roomId = typeof roomIdRaw === "string" && roomIdRaw ? roomIdRaw : null;
   const isLive = (liveRoom.status ?? user.status) === 2 && !!roomId;
   return { isLive, roomId, nickname: user.nickname ?? null };
 }
-async function resolveViaHtml(username) {
+async function resolveViaHtml(username, cookies) {
   const res = await fetch(`https://www.tiktok.com/@${encodeURIComponent(username)}/live`, {
-    headers: { "User-Agent": UA, "Accept-Language": "pt-BR,pt;q=0.9" }, signal: AbortSignal.timeout(10000),
+    headers: browserHeaders({ Accept: "text/html,application/xhtml+xml", ...(cookies ? { Cookie: cookies } : {}) }),
+    signal: AbortSignal.timeout(10000),
   });
-  if (!res.ok) return null;
+  if (!res.ok) { lastDiag = { via: "html", http: res.status, at: new Date().toISOString() }; return null; }
   const html = await res.text();
   const owner = html.match(new RegExp(`"uniqueId":"${escapeRegExp(username)}"[^}]*?"roomId":"(\\d*)"[^}]*?"status":(\\d+)`, "i"));
+  lastDiag = { via: "html", http: res.status, found: !!owner,
+    userStatus: owner ? Number(owner[2]) : null, at: new Date().toISOString() };
   if (!owner) return null;
   const roomId = owner[1] || null;
   return { isLive: Number(owner[2]) === 2 && !!roomId, roomId, nickname: null };
@@ -170,11 +196,17 @@ async function resolveRoom(username) {
   // A consulta pública não enxerga algumas contas (privadas/regionais):
   // "não achei" nunca quer dizer que o @ está errado — só que a live
   // ainda não apareceu para a consulta. O jogo fica esperando.
-  const a = await resolveViaApi(username).catch(() => null);
-  if (a?.isLive) return a;
-  const b = await resolveViaHtml(username).catch(() => null);
-  if (b?.isLive) return b;
-  return a ?? b ?? { isLive: false, roomId: null, nickname: null };
+  // Com cookies anônimos; se não enxergar, renova os cookies e tenta
+  // mais uma vez (passe vencido/recusado é causa comum em datacenter).
+  for (let round = 0; round < 2; round++) {
+    const cookies = await fetchCookies(round > 0);
+    const a = await resolveViaApi(username, cookies).catch(() => null);
+    if (a?.isLive) return a;
+    const b = await resolveViaHtml(username, cookies).catch(() => null);
+    if (b?.isLive) return b;
+    if (a) return a; // a API respondeu de verdade: não está ao vivo
+  }
+  return { isLive: false, roomId: null, nickname: null };
 }
 function socketUrl(host, roomId) {
   const params = new URLSearchParams({
@@ -216,15 +248,15 @@ async function connectRoom(room) {
       return;
     }
     room.roomId = info.roomId;
-    let ttwid = await fetchTtwid();
-    if (!ttwid) { room.status = "offline"; room.message = "O TikTok não liberou o passe anônimo agora. Tentando de novo em instantes…"; return; }
+    let cookies = await fetchCookies();
+    if (!cookies) { room.status = "offline"; room.message = "O TikTok não liberou o passe anônimo agora. Tentando de novo em instantes…"; return; }
     for (let round = 0; round < 2; round++) {
       for (const host of WS_HOSTS) {
-        if (await trySocket(room, host, ttwid)) return;
+        if (await trySocket(room, host, cookies)) return;
       }
-      const fresh = await fetchTtwid(true);
-      if (!fresh || fresh === ttwid) break;
-      ttwid = fresh;
+      const fresh = await fetchCookies(true);
+      if (!fresh || fresh === cookies) break;
+      cookies = fresh;
     }
     room.status = "offline";
     room.message = "A live foi encontrada, mas a entrada na sala foi recusada. Confere se a live continua no ar — tentando de novo…";
@@ -232,11 +264,11 @@ async function connectRoom(room) {
     room.status = "offline"; room.message = "Falha ao procurar a live. Tentando de novo…";
   } finally { room.connecting = false; }
 }
-function trySocket(room, host, ttwid) {
+function trySocket(room, host, cookies) {
   return new Promise((resolve) => {
     let opened = false, settled = false, seq = 0, heartbeat = null;
     const ws = new WebSocket(socketUrl(host, room.roomId), {
-      headers: { "User-Agent": UA, Cookie: `ttwid=${ttwid}`, Origin: "https://www.tiktok.com" },
+      headers: { "User-Agent": UA, Cookie: cookies, Origin: "https://www.tiktok.com" },
     });
     const done = (ok) => { if (!settled) { settled = true; clearTimeout(deadline); resolve(ok); } };
     const deadline = setTimeout(() => { if (!opened) { try { ws.close(); } catch {} done(false); } }, 12000);
@@ -320,6 +352,17 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, "http://localhost");
   if (url.pathname === "/health" || url.pathname === "/") {
     return sendJson(res, { ok: true, servico: "ponte do Jogo da Faca", salas: rooms.size });
+  }
+  if (url.pathname === "/diag") {
+    // Diagnóstico da descoberta (sem cookies/segredos): mostra o que a
+    // consulta pública respondeu daqui, para separar "live fora do ar"
+    // de "servidor não enxerga a live".
+    const username = (url.searchParams.get("username") ?? "").replace(/^@+/, "").trim();
+    if (!/^[A-Za-z0-9._]{1,30}$/.test(username))
+      return sendJson(res, { ok: false, message: "@ inválido." });
+    const info = await resolveRoom(username).catch(() => null);
+    return sendJson(res, { ok: true, username, isLive: !!info?.isLive,
+      roomId: info?.roomId ?? null, diag: lastDiag });
   }
   if (url.pathname === "/avatar") return proxyAvatar(res, url.searchParams.get("url") ?? "");
   if (url.pathname === "/poll") {
