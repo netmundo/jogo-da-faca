@@ -1,8 +1,7 @@
 // ============================================================
 //  CONFIGURAÇÃO DO JOGO DA FACA  —  edite SÓ esta linha 👇
 // ============================================================
-// Depois de hospedar a pasta "ponte" (passo a passo no README),
-// cole aqui o endereço dela, entre as aspas. Exemplo:
-//   window.PONTE_URL = "https://jogo-da-faca-ponte.onrender.com";
-// Sem esse endereço o modo Teste funciona, mas a live não conecta.
-window.PONTE_URL = "";
+// Endereço da ponte rodando no notebook do Railson (túnel
+// gratuito da Cloudflare). Muda a cada vez que ele liga a
+// ponte com ./ligar.sh — atualizar aqui antes de cada live.
+window.PONTE_URL = "https://pole-queensland-corner-dozen.trycloudflare.com";
