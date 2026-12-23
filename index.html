@@ -26,13 +26,10 @@ h1{font-size:clamp(1.9rem,9vw,2.6rem);font-weight:900;letter-spacing:.01em;backg
 #ponteStatus .dot{width:9px;height:9px;border-radius:50%;background:var(--gold)}
 #ponteStatus.ok .dot{background:#2ee66b}
 #ponteStatus.erro .dot{background:var(--accent)}
-main{display:flex;flex-direction:column;gap:14px;margin-top:18px}
-.card{display:flex;gap:14px;align-items:center;text-decoration:none;color:var(--text);background:linear-gradient(135deg,var(--surface-alt),var(--surface));border:1px solid var(--border);border-radius:22px;padding:16px;box-shadow:0 12px 30px rgba(0,0,0,.35);transition:transform .12s}
+main{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px;align-content:start}
+.card{display:flex;align-items:center;justify-content:center;text-decoration:none;background:linear-gradient(145deg,var(--surface-alt),var(--surface));border:1px solid var(--border);border-radius:20px;aspect-ratio:1;box-shadow:0 14px 34px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.08);transition:transform .12s}
 .card:active{transform:scale(.98)}
-.arte{flex:0 0 76px;width:76px;height:76px;border-radius:18px;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 35% 30%,#4a2385,#1b0b33);border:1px solid var(--border)}
-.card h2{font-size:20px;font-weight:900}
-.card p{color:var(--dim);font-size:14px;line-height:1.35;margin-top:3px;font-weight:600}
-.card .seta{margin-left:auto;font-size:26px;color:var(--cyan);font-weight:900}
+.arte{display:flex;align-items:center;justify-content:center;width:100%;height:100%}.arte svg{width:78%;height:78%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
 footer{margin-top:auto;padding-top:22px;text-align:center;color:var(--dim);font-size:13px;font-weight:600;line-height:1.5}
 footer b{color:var(--text)}
 </style>
@@ -45,25 +42,17 @@ footer b{color:var(--text)}
 <span id="ponteStatus"><span class="dot"></span><span id="ponteTexto">Conferindo a ponte…</span></span>
 </header>
 <main>
-<a class="card" href="faca/">
+<a class="card" href="faca/" aria-label="Jogo da Faca">
 <span class="arte" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 64 64"><path d="M8 10c16 2 30 12 38 28l-6 6C28 34 16 24 8 10z" fill="#e8ecf4"/><path d="M40 38l14 14a5 5 0 0 1-7 7L33 45z" fill="#8a4b1f"/><circle cx="47" cy="52" r="2" fill="#ffc531"/></svg></span>
-<span><h2>🔪 Jogo da Faca</h2><p>A faca corta os pixels e revela a foto de quem comenta, segue ou manda presente.</p></span>
-<span class="seta">›</span>
 </a>
-<a class="card" href="impressora/">
+<a class="card" href="impressora/" aria-label="Jogo da Impressora">
 <span class="arte" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 64 64"><rect x="10" y="16" width="44" height="22" rx="5" fill="#e8ecf4"/><rect x="18" y="8" width="28" height="12" rx="2" fill="#fff"/><rect x="18" y="34" width="28" height="22" rx="2" fill="#fff"/><circle cx="32" cy="43" r="6" fill="#fe2c55"/><rect x="24" y="51" width="16" height="3" rx="1.5" fill="#c9b8e8"/><circle cx="48" cy="24" r="2.5" fill="#2ee66b"/></svg></span>
-<span><h2>🖨️ Jogo da Impressora</h2><p>O papel sai imprimindo a foto: comentário preto e branco, presente colorido.</p></span>
-<span class="seta">›</span>
 </a>
-<a class="card" href="cubo/">
+<a class="card" href="cubo/" aria-label="Jogo do Cubo Mágico">
 <span class="arte" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 64 64"><g stroke="#12081f" stroke-width="2"><rect x="14" y="14" width="12" height="12" rx="2" fill="#fe2c55"/><rect x="27" y="14" width="12" height="12" rx="2" fill="#ffc531"/><rect x="40" y="14" width="12" height="12" rx="2" fill="#25f4ee"/><rect x="14" y="27" width="12" height="12" rx="2" fill="#2ee66b"/><rect x="27" y="27" width="12" height="12" rx="2" fill="#fff"/><rect x="40" y="27" width="12" height="12" rx="2" fill="#ff7a1a"/><rect x="14" y="40" width="12" height="12" rx="2" fill="#25f4ee"/><rect x="27" y="40" width="12" height="12" rx="2" fill="#fe2c55"/><rect x="40" y="40" width="12" height="12" rx="2" fill="#ffc531"/></g></svg></span>
-<span><h2>🧩 Jogo do Cubo Mágico</h2><p>Duas mãos montam o cubo e a face vira a foto de quem participou.</p></span>
-<span class="seta">›</span>
 </a>
-<a class="card" href="corrida/">
+<a class="card" href="corrida/" aria-label="Jogo de Corrida">
 <span class="arte" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 64 64"><path d="M6 44c4-8 10-12 18-13l6-8h12l6 8c6 1 10 4 10 8v5H6z" fill="#fe2c55"/><rect x="10" y="36" width="44" height="5" fill="#fff" opacity=".85"/><circle cx="36" cy="26" r="6" fill="#fff"/><circle cx="18" cy="46" r="6" fill="#14141f"/><circle cx="18" cy="46" r="2.4" fill="#ffc531"/><circle cx="47" cy="46" r="6" fill="#14141f"/><circle cx="47" cy="46" r="2.4" fill="#ffc531"/><path d="M4 30l6 3-6 3z" fill="#ffc531"/></svg></span>
-<span><h2>🏁 Jogo de Corrida</h2><p>Comentou, entrou: a foto vai pro carrinho, presente dá turbo e os 3 primeiros sobem no pódio.</p></span>
-<span class="seta">›</span>
 </a>
 </main>
 <footer>Um servidor só pros quatro jogos: liga a ponte no notebook com <b>./ligar.sh</b>,<br>manda o endereço pro Ted e escolhe o jogo. @railson4m</footer>
