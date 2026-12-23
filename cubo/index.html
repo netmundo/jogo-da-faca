@@ -577,10 +577,9 @@ const cooldown=new Map(),avatarCache=new Map();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
 const sound=new SoundBox();
 /* Estado visual do cubo/mãos, interpolado a cada frame */
-const E={img:null,placed:new Set(),turn:null,popIdx:-1,popAt:0,
-yaw:-0.32,pitch:-0.24,gap:1,open:0,grip:0,shake:0,particles:[],golden:false,
-colors:[],seed:1,revealAt:0};
-const PIECE_ORDER=[4,0,2,6,8,1,3,5,7];
+const E={img:null,cubies:null,move:null,turn:null,landedAt:{},
+gripOpen:0,revealFrac:0,particles:[],golden:false,revealAt:0};
+E.cubies=solvedCube();
 function persistSettings(){
 store.set("cubo_usuario",S.username);
 store.set("cubo_vel",S.speed);
@@ -883,47 +882,55 @@ const fallback=generatedAvatar(p.uniqueId);
 p.avatarDataUrl=fallback;
 return loadImage(fallback);}
 const sleep=(ms)=>new Promise((res)=>window.setTimeout(res,ms));
-function pieceMs(p){
-const base=1250-S.speed*70;
-const factor=p.trigger==="gift"?(p.golden?0.5:0.6):
-p.trigger==="follow"?0.85:p.trigger==="warmup"?1.15:1;
-const queueBoost=queueRef.length>=3?0.6:queueRef.length>=1?0.8:1;
-return clamp(base*factor*queueBoost,360,1400);}
-/* Giro de camada pra peça alvo: eixo/lado variam pra mão dar o flick */
-function turnFor(idx,step){
-const col=idx%3,row=Math.floor(idx/3);
-const options=[];
-if(row===0)options.push({axis:"y",layer:-1,dir:1,hand:1});
-if(row===2)options.push({axis:"y",layer:1,dir:-1,hand:-1});
-if(col===0)options.push({axis:"x",layer:-1,dir:-1,hand:-1});
-if(col===2)options.push({axis:"x",layer:1,dir:1,hand:1});
-if(options.length===0)options.push(
-{axis:"y",layer:0,dir:step%2?1:-1,hand:step%2?1:-1});
-return options[step%options.length];}
+function moveCountFor(p){
+if(p.trigger==="warmup")return 13;
+if(p.trigger==="gift"||p.isTest)return 11;
+return 15;}
+function moveDurMs(p,nMoves){
+const base=p.trigger==="warmup"?8500:12000-S.speed*880;
+const queueBoost=queueRef.length>=3?0.55:queueRef.length>=1?0.8:1;
+const triggerBoost=p.trigger==="gift"?0.78:1;
+const totalMs=Math.max(3200,base*queueBoost*triggerBoost);
+return Math.max(300,totalMs/nMoves);}
 async function mountParticipant(p,interruptible){
 const img=await resolveParticipantImage(p);
-currentRef=p;S.current={...p};S.revealed=false;S.pieces=0;
-E.img=img;E.placed=new Set();E.turn=null;E.golden=p.golden;
-E.seed=hashSeed(p.uniqueId+Date.now());E.particles=[];
+currentRef=p;S.current={...p};S.revealed=false;
+const nMoves=moveCountFor(p);
+const scramble=makeScramble(nMoves);
+E.img=img;E.cubies=scramble.cubies;E.move=null;E.turn=null;
+E.golden=p.golden;E.particles=[];E.landedAt={};
+E.gripOpen=0;E.revealFrac=0;
+S.pieces=piecesHome(E.cubies);
 renderBanner();
-for(let step=0;step<9;step++){
-if(interruptible&&queueRef.length>0)return false;
-const idx=PIECE_ORDER[step];
-const dur=pieceMs(p);
-E.turn={...turnFor(idx,step),idx,t0:performance.now(),dur,whooshed:false};
+await sleep(420); /* mostra o cubo embaralhado antes de montar */
+const dur=moveDurMs(p,scramble.solution.length||1);
+for(const move of scramble.solution){
+if(interruptible&&queueRef.length>0){E.move=null;E.turn=null;return false;}
+const before=piecesHome(E.cubies);
+E.move={...move,raw:0,t0:performance.now(),dur,flicked:false};
+E.turn=E.move;
 await sleep(dur);
-E.turn=null;
-E.placed.add(idx);E.popIdx=idx;E.popAt=performance.now();E.seed+=7919;
-E.shake=1;S.pieces=E.placed.size;
+applyMove(E.cubies,move);
+E.move=null;E.turn=null;
+const after=piecesHome(E.cubies);
+if(after>before){
+const now=performance.now();
+for(const cubie of E.cubies)for(const st of cubie.stickers){
+if(st.tile<0)continue;
+const col=st.tile%3,row=Math.floor(st.tile/3);
+if(st.n[2]===1&&st.u[1]===-1&&cubie.pos[0]===col-1&&
+cubie.pos[1]===row-1&&!E.landedAt[st.tile])
+E.landedAt[st.tile]=now;}}
+S.pieces=after;
 if(S.soundEnabled)sound.click(p.golden);
 renderBanner();
-await sleep(p.trigger==="gift"?70:130);}
+await sleep(38); /* pausa de regrip entre movimentos */}
 /* Fechou: cubo vira de frente, frestas somem, mãos abrem e saem */
-S.revealed=true;E.revealAt=performance.now();
+S.pieces=9;S.revealed=true;E.revealAt=performance.now();
 spawnParticles();
 if(S.soundEnabled&&p.trigger!=="warmup")sound.pop();
 renderBanner();
-await sleep(p.trigger==="warmup"?2400:3400);
+await sleep(p.trigger==="warmup"?1700:3500);
 return true;}
 function finishParticipant(p){
 if(p.trigger==="warmup")return;
@@ -955,49 +962,90 @@ await mountParticipant(warmup,true);
 E.turn=null;
 await sleep(800);}}
 }finally{busy=false;}}
-/* ---------- Cubo 3D + mãos (canvas) ---------- */
-const CUBE_COLORS=["#f5f5f5","#ffd500","#ff6b35","#e5383b","#2a9d3f","#4361ee"];
-const GOLD_COLORS=["#ffe98a","#ffd94d","#f5b921","#e8a812","#fff3b0","#d18d0a"];
-const FACES=[
-{n:[0,0,1],u:[1,0,0],v:[0,1,0]},
-{n:[1,0,0],u:[0,0,-1],v:[0,1,0]},
-{n:[0,-1,0],u:[1,0,0],v:[0,0,1]},
-{n:[-1,0,0],u:[0,0,1],v:[0,1,0]},
-{n:[0,0,-1],u:[-1,0,0],v:[0,1,0]},
-{n:[0,1,0],u:[1,0,0],v:[0,0,-1]}];
-const STICKERS=[];
-FACES.forEach((face,fi)=>{
-for(let row=0;row<3;row++)for(let col=0;col<3;col++){
-const cubie=[0,0,0];
-for(let a=0;a<3;a++)
-cubie[a]=face.u[a]*(col-1)+face.v[a]*(row-1)+face.n[a];
-STICKERS.push({face:fi,row,col,cubie,
-center:[face.u[0]*(col-1)*2/3+face.v[0]*(row-1)*2/3+face.n[0],
-face.u[1]*(col-1)*2/3+face.v[1]*(row-1)*2/3+face.n[1],
-face.u[2]*(col-1)*2/3+face.v[2]*(row-1)*2/3+face.n[2]],
-u:face.u,v:face.v,n:face.n});}});
-function rotAxis(p,axis,ang){
-const c=Math.cos(ang),s=Math.sin(ang);
-if(axis==="x")return [p[0],p[1]*c-p[2]*s,p[1]*s+p[2]*c];
-if(axis==="y")return [p[0]*c+p[2]*s,p[1],-p[0]*s+p[2]*c];
-return [p[0]*c-p[1]*s,p[0]*s+p[1]*c,p[2]];}
-/* Perfil do giro: preparação (recua), flick rápido com overshoot,
-   acomodação oscilando até assentar nos 90° */
-function turnAngle(t){
-const target=Math.PI/2;
-if(t<0.26){const k=t/0.26;return -0.16*(1-Math.pow(1-k,2));}
-if(t<0.62){const k=(t-0.26)/0.36;
-const e=k<0.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
-return -0.16+(target+0.11+0.16)*e;}
-const k=(t-0.62)/0.38;
-return target+0.11*Math.cos(k*Math.PI*1.6)*Math.exp(-2.6*k);}
+/* ---------- Cubo 3D + mãos (canvas) ----------
+   Transplante fiel do Space aprovado (client/src/cube.ts): espaço de
+   design 1000×920, cubo 3x3 real com 27 cubies em perspectiva e mãos
+   assimétricas de speedcuber desenhadas em duas camadas (atrás do cubo
+   → cubo → polegares/indicador na frente), coreografadas por movimento. */
+const UNIT=186,FOCAL=1500;
+const FACE_COLORS={right:"#e5383b",left:"#ff7b00",top:"#f8f9fa",
+bottom:"#ffd60a",back:"#2563eb",front:"#22a355"};
+const SKIN={light:"#ffcf9e",base:"#eda06a",mid:"#dd8a4f",shadow:"#b96f38",
+deep:"#9c5527",outline:"rgba(110,54,22,0.42)",crease:"rgba(140,75,35,0.26)",
+nail:"#f6d7c2",nailTip:"#fdf3ea"};
+function skinGrad(ctx,y0,y1){
+const g=ctx.createLinearGradient(0,y0,0,y1);
+g.addColorStop(0,SKIN.light);g.addColorStop(0.4,SKIN.base);
+g.addColorStop(0.8,SKIN.mid);g.addColorStop(1,SKIN.shadow);return g;}
+function rot90(v,axis,dir){
+const[x,y,z]=v;
+if(axis===0)return[x,-dir*z,dir*y];
+if(axis===1)return[dir*z,y,-dir*x];
+return[-dir*y,dir*x,z];}
+function rotAng(v,axis,ang){
+const[x,y,z]=v,c=Math.cos(ang),s=Math.sin(ang);
+if(axis===0)return[x,y*c-z*s,y*s+z*c];
+if(axis===1)return[x*c+z*s,y,-x*s+z*c];
+return[x*c-y*s,x*s+y*c,z];}
+function solvedCube(){
+const cubies=[];
+for(let x=-1;x<=1;x++)for(let y=-1;y<=1;y++)for(let z=-1;z<=1;z++){
+const stickers=[];
+const add=(n,u,color,tile)=>stickers.push({n,u,color,tile});
+if(z===1)add([0,0,1],[0,-1,0],FACE_COLORS.front,(y+1)*3+(x+1));
+if(z===-1)add([0,0,-1],[0,-1,0],FACE_COLORS.back,-1);
+if(x===1)add([1,0,0],[0,-1,0],FACE_COLORS.right,-1);
+if(x===-1)add([-1,0,0],[0,-1,0],FACE_COLORS.left,-1);
+if(y===-1)add([0,-1,0],[0,0,-1],FACE_COLORS.top,-1);
+if(y===1)add([0,1,0],[0,0,1],FACE_COLORS.bottom,-1);
+cubies.push({pos:[x,y,z],stickers});}
+return cubies;}
+function applyMove(cubies,move){
+for(const cubie of cubies){
+if(cubie.pos[move.axis]!==move.layer)continue;
+cubie.pos=rot90(cubie.pos,move.axis,move.dir);
+for(const st of cubie.stickers){
+st.n=rot90(st.n,move.axis,move.dir);
+st.u=rot90(st.u,move.axis,move.dir);}}}
+function piecesHome(cubies){
+let home=0;
+for(const cubie of cubies)for(const st of cubie.stickers){
+if(st.tile<0)continue;
+const col=st.tile%3,row=Math.floor(st.tile/3);
+if(st.n[2]===1&&st.u[1]===-1&&cubie.pos[0]===col-1&&cubie.pos[1]===row-1)
+home++;}
+return home;}
+function makeScramble(n){
+for(let attempt=0;attempt<40;attempt++){
+const cubies=solvedCube();const moves=[];let lastAxis=-1;
+for(let i=0;i<n;i++){
+let axis;do{axis=Math.floor(Math.random()*3);}while(axis===lastAxis);
+lastAxis=axis;
+const move={axis,layer:Math.random()<0.5?-1:1,
+dir:Math.random()<0.5?-1:1};
+moves.push(move);applyMove(cubies,move);}
+if(piecesHome(cubies)<=4)
+return{cubies,solution:moves.slice().reverse()
+.map((m)=>({axis:m.axis,layer:m.layer,dir:-m.dir}))};}
+const cubies=solvedCube();
+return{cubies,solution:[]};}
+/* Física do giro aprovada: wind-up, flick com overshoot, acomodação */
+function turnProgress(t){
+if(t<0.15)return-0.055*(1-Math.pow(1-t/0.15,3));
+if(t<0.86){const p=(t-0.15)/0.71;
+const e=p<0.5?4*p*p*p:1-Math.pow(-2*p+2,3)/2;
+return-0.055+1.09*e;}
+const p=(t-0.86)/0.14;
+return 1.035-0.035*(1-Math.pow(1-p,3));}
+function smoothstep(a,b,x){
+const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);}
 function spawnParticles(){
 const colors=E.golden?["#ffc531","#ffe98a","#ffffff","#ff8a00"]:
 ["#fe2c55","#25f4ee","#ffc531","#ffffff","#b5179e"];
 const now=performance.now();
 E.particles=Array.from({length:90},(_,i)=>({
-x:0.5+(Math.random()-0.5)*0.35,y:0.42+(Math.random()-0.5)*0.25,
-vx:(Math.random()-0.5)*0.9,vy:-0.4-Math.random()*0.8,
+x:500+(Math.random()-0.5)*360,y:430+(Math.random()-0.5)*260,
+vx:(Math.random()-0.5)*260,vy:-140-Math.random()*240,
 color:colors[i%colors.length]||"#fff",born:now}));}
 function roundQuad(ctx,pts,r){
 ctx.beginPath();
@@ -1011,277 +1059,412 @@ const b=[p[0]+(next[0]-p[0])/d2*r2,p[1]+(next[1]-p[1])/d2*r2];
 if(i===0)ctx.moveTo(a[0],a[1]);else ctx.lineTo(a[0],a[1]);
 ctx.quadraticCurveTo(p[0],p[1],b[0],b[1]);}
 ctx.closePath();}
-const SKIN={base:"#c98a5a",light:"#e8b184",dark:"#9c6238",deep:"#7c4a26",
-nail:"#f3cdb4",line:"rgba(92,52,24,.55)"};
-function capsule(ctx,x1,y1,x2,y2,w,fill){
-ctx.lineCap="round";
-ctx.strokeStyle=SKIN.line;ctx.lineWidth=w+3;
-ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
-ctx.strokeStyle=fill;ctx.lineWidth=w;
-ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
-ctx.strokeStyle="rgba(255,220,190,.5)";ctx.lineWidth=w*0.38;
+function blobPath(ctx,points){
+const n=points.length;
 ctx.beginPath();
-ctx.moveTo(x1+(x2-x1)*0.12,y1+(y2-y1)*0.12-w*0.18);
-ctx.lineTo(x1+(x2-x1)*0.82,y1+(y2-y1)*0.82-w*0.18);ctx.stroke();}
-function nail(ctx,x,y,ang,w){
+let mx=(points[0][0]+points[n-1][0])/2,my=(points[0][1]+points[n-1][1])/2;
+ctx.moveTo(mx,my);
+for(let i=0;i<n;i++){
+const p=points[i],q=points[(i+1)%n];
+ctx.quadraticCurveTo(p[0],p[1],(p[0]+q[0])/2,(p[1]+q[1])/2);}
+ctx.closePath();}
+/* Massa macia: antebraço/dorso com luz radial e sombra lateral */
+function drawMass(ctx,points,lightAt,shadeFrom,shadeTo){
+const ys=points.map((p)=>p[1]);
+blobPath(ctx,points);
+ctx.fillStyle=skinGrad(ctx,Math.min(...ys),Math.max(...ys));ctx.fill();
+ctx.save();blobPath(ctx,points);ctx.clip();
+const light=ctx.createRadialGradient(lightAt[0],lightAt[1],10,
+lightAt[0],lightAt[1],320);
+light.addColorStop(0,"rgba(255,240,218,0.5)");
+light.addColorStop(1,"rgba(255,240,218,0)");
+ctx.fillStyle=light;ctx.fillRect(0,0,1000,920);
+const shade=ctx.createLinearGradient(shadeFrom[0],shadeFrom[1],
+shadeTo[0],shadeTo[1]);
+shade.addColorStop(0,"rgba(156,85,39,0)");
+shade.addColorStop(1,"rgba(156,85,39,0.4)");
+ctx.fillStyle=shade;ctx.fillRect(0,0,1000,920);
+ctx.restore();
+blobPath(ctx,points);
+ctx.strokeStyle=SKIN.outline;ctx.lineWidth=3;ctx.stroke();}
+/* Dedo afunilado ao longo de espinha curva, larguras por junta */
+function digitPath(ctx,spine,widths){
+const n=spine.length,left=[],right=[];
+for(let i=0;i<n;i++){
+const a=spine[Math.max(0,i-1)],b=spine[Math.min(n-1,i+1)];
+let dx=b[0]-a[0],dy=b[1]-a[1];
+const len=Math.hypot(dx,dy)||1;dx/=len;dy/=len;
+const half=widths[i]/2;
+left.push([spine[i][0]-dy*half,spine[i][1]+dx*half]);
+right.push([spine[i][0]+dy*half,spine[i][1]-dx*half]);}
+const tipA=spine[n-2],tipB=spine[n-1];
+let tdx=tipB[0]-tipA[0],tdy=tipB[1]-tipA[1];
+const tlen=Math.hypot(tdx,tdy)||1;tdx/=tlen;tdy/=tlen;
+const tip=[tipB[0]+tdx*widths[n-1]*0.39,tipB[1]+tdy*widths[n-1]*0.39];
+ctx.beginPath();
+ctx.moveTo(left[0][0],left[0][1]);
+for(let i=1;i<n;i++)ctx.lineTo(left[i][0],left[i][1]);
+ctx.quadraticCurveTo(tip[0],tip[1],right[n-1][0],right[n-1][1]);
+for(let i=n-2;i>=0;i--)ctx.lineTo(right[i][0],right[i][1]);
+ctx.closePath();
+return{tip,ang:Math.atan2(tdy,tdx)};}
+function drawDigit(ctx,spine,widths,opts){
+opts=opts||{};
+if(opts.shadow){
+ctx.save();ctx.translate(6,11);
+ctx.shadowColor="rgba(20,6,30,0.32)";ctx.shadowBlur=15;
+digitPath(ctx,spine,widths);
+ctx.fillStyle="rgba(20,6,30,0.32)";ctx.fill();ctx.restore();}
+const ys=spine.map((p)=>p[1]);
+digitPath(ctx,spine,widths);
+ctx.fillStyle=skinGrad(ctx,Math.min(...ys)-40,Math.max(...ys)+40);
+ctx.fill();
+ctx.save();digitPath(ctx,spine,widths);ctx.clip();
+ctx.lineCap="round";ctx.lineJoin="round";
+const trace=(offX,offY,w,style)=>{
+ctx.strokeStyle=style;ctx.lineWidth=w;
+ctx.beginPath();
+spine.forEach((p,i)=>{
+if(i===0)ctx.moveTo(p[0]+offX,p[1]+offY);
+else ctx.lineTo(p[0]+offX,p[1]+offY);});
+ctx.stroke();};
+trace(-widths[0]*0.2,-widths[0]*0.2,widths[0]*0.55,
+"rgba(255,238,214,0.28)");
+trace(widths[0]*0.34,widths[0]*0.34,widths[0]*0.5,
+"rgba(156,85,39,0.20)");
+ctx.restore();
+const tipInfo=digitPath(ctx,spine,widths);
+ctx.strokeStyle=SKIN.outline;ctx.lineWidth=2.6;ctx.stroke();
+/* vincos das juntas */
+const creases=opts.creases||[0.42,0.7];
+for(const t of creases){
+const seg=t*(spine.length-1),i=Math.min(spine.length-2,Math.floor(seg));
+const f=seg-i;
+const x=spine[i][0]+(spine[i+1][0]-spine[i][0])*f;
+const y=spine[i][1]+(spine[i+1][1]-spine[i][1])*f;
+const w=widths[i]+(widths[i+1]-widths[i])*f;
+const ang=Math.atan2(spine[i+1][1]-spine[i][1],
+spine[i+1][0]-spine[i][0])+Math.PI/2;
 ctx.save();ctx.translate(x,y);ctx.rotate(ang);
-ctx.fillStyle=SKIN.nail;
-ctx.strokeStyle=SKIN.line;ctx.lineWidth=1.4;
-ctx.beginPath();ctx.ellipse(0,0,w*0.52,w*0.4,0,0,Math.PI*2);
+ctx.strokeStyle=SKIN.crease;ctx.lineWidth=3;ctx.lineCap="round";
+ctx.beginPath();ctx.moveTo(-w*0.34,0);
+ctx.quadraticCurveTo(0,w*0.1,w*0.34,0);ctx.stroke();ctx.restore();}
+/* unha na ponta */
+if(opts.nail){
+const w=widths[widths.length-1];
+const nx=tipInfo.tip[0]-Math.cos(tipInfo.ang)*w*0.34;
+const ny=tipInfo.tip[1]-Math.sin(tipInfo.ang)*w*0.34;
+ctx.save();ctx.translate(nx,ny);ctx.rotate(tipInfo.ang);
+const ng=ctx.createLinearGradient(-w*0.3,0,w*0.3,0);
+ng.addColorStop(0,SKIN.nail);ng.addColorStop(1,SKIN.nailTip);
+ctx.fillStyle=ng;ctx.strokeStyle=SKIN.outline;ctx.lineWidth=2;
+ctx.beginPath();ctx.ellipse(0,0,w*0.3,w*0.36,0,0,Math.PI*2);
 ctx.fill();ctx.stroke();
-ctx.fillStyle="rgba(255,255,255,.55)";
-ctx.beginPath();ctx.ellipse(-w*0.14,-w*0.12,w*0.2,w*0.13,-0.4,0,Math.PI*2);
-ctx.fill();ctx.restore();}
-function crease(ctx,x,y,ang,len){
-ctx.save();ctx.translate(x,y);ctx.rotate(ang);
-ctx.strokeStyle="rgba(92,52,24,.45)";ctx.lineWidth=2;ctx.lineCap="round";
-ctx.beginPath();ctx.moveTo(-len/2,0);
-ctx.quadraticCurveTo(0,len*0.22,len/2,0);ctx.stroke();ctx.restore();}
-/* Mão em coordenadas do cubo (H = metade do cubo), desenhada pra direita
-   e espelhada pra esquerda. Pegada de speedcuber: palma e dedos atrás,
-   polegar na frente embaixo, indicador por cima. */
-function handTransform(ctx,cx,cy,H,side,open,grip,bob){
-ctx.translate(cx,cy+bob);
-ctx.scale(side,1);
-ctx.translate(open*H*0.62-grip*H*0.03,open*H*0.4);
-ctx.rotate(open*0.32);}
-function drawHandBack(ctx,cx,cy,H,side,open,grip,bob){
-ctx.save();handTransform(ctx,cx,cy,H,side,open,grip,bob);
-/* antebraço vindo do canto de baixo, com manga */
-const armGrad=ctx.createLinearGradient(H*0.9,H*0.7,H*1.7,H*2);
-armGrad.addColorStop(0,SKIN.light);armGrad.addColorStop(0.55,SKIN.base);
-armGrad.addColorStop(1,SKIN.dark);
-ctx.fillStyle=armGrad;ctx.strokeStyle=SKIN.line;ctx.lineWidth=2.5;
-ctx.beginPath();
-ctx.moveTo(H*0.86,H*0.62);
-ctx.bezierCurveTo(H*1.02,H*1.05,H*1.24,H*1.5,H*1.42,H*2.05);
-ctx.lineTo(H*2.05,H*2.05);
-ctx.bezierCurveTo(H*1.78,H*1.42,H*1.56,H*0.98,H*1.34,H*0.6);
-ctx.bezierCurveTo(H*1.18,H*0.42,H*0.94,H*0.42,H*0.86,H*0.62);
-ctx.closePath();ctx.fill();ctx.stroke();
-ctx.fillStyle="#3b2060";
-ctx.beginPath();
-ctx.moveTo(H*1.3,H*1.62);
-ctx.bezierCurveTo(H*1.48,H*1.82,H*1.62,H*1.95,H*1.72,H*2.05);
-ctx.lineTo(H*2.05,H*2.05);
-ctx.bezierCurveTo(H*1.9,H*1.72,H*1.76,H*1.46,H*1.6,H*1.28);
-ctx.bezierCurveTo(H*1.5,H*1.42,H*1.4,H*1.52,H*1.3,H*1.62);
-ctx.closePath();ctx.fill();
-/* palma atrás do cubo, só a borda aparece */
-const palmGrad=ctx.createRadialGradient(H*1.05,H*0.1,H*0.1,H*1.15,H*0.25,H*0.85);
-palmGrad.addColorStop(0,SKIN.light);palmGrad.addColorStop(1,SKIN.dark);
-ctx.fillStyle=palmGrad;ctx.strokeStyle=SKIN.line;ctx.lineWidth=2.5;
-ctx.save();ctx.translate(H*1.12,H*0.22);ctx.rotate(-0.16);
-ctx.beginPath();ctx.ellipse(0,0,H*0.3,H*0.74,0,0,Math.PI*2);
-ctx.fill();ctx.stroke();ctx.restore();
-/* pontas dos dedos atrás, espiando na lateral do cubo */
-const fingers=[[-0.52,0.16],[-0.14,0.19],[0.26,0.18],[0.62,0.14]];
-fingers.forEach((f,i)=>{
-const y=H*f[0],w=H*f[1];
-capsule(ctx,H*0.98,y+H*0.05,H*1.3,y-H*0.04,w,SKIN.base);
-nail(ctx,H*1.27,y-H*0.045,-0.25,w*0.62);
-crease(ctx,H*1.12,y,w*0.2,w*0.7);
-if(i===0)crease(ctx,H*1.02,y+H*0.03,0.2,w*0.6);});
+ctx.fillStyle="rgba(255,255,255,0.55)";
+ctx.beginPath();ctx.ellipse(w*0.08,-w*0.14,w*0.13,w*0.09,-0.4,0,Math.PI*2);
+ctx.fill();ctx.restore();}}
+/* Pose das mãos: respiração, abertura no reveal e coreografia por
+   movimento (flick U, anelar D, pulso R/L, torção F/B) */
+function handPoses(now){
+const t=now/1000,g=E.gripOpen;
+const breathe=Math.sin(t*1.25)*2.6;
+const left={dx:-128*g,dy:breathe+86*g,rot:-0.16*g,
+curl:0.3+Math.sin(t*1.5)*0.06-0.85*g,pivot:[150,850]};
+const right={dx:138*g,dy:-breathe+34*g,rot:0.2*g,
+curl:0.3+Math.sin(t*1.5+2.2)*0.06-0.85*g,pivot:[890,560]};
+if(E.move&&g<0.5){
+const raw=E.move.raw;
+const disp=turnProgress(raw)*(1-smoothstep(0.78,1,raw));
+const grip=Math.sin(Math.PI*raw);
+const m=E.move;let active;
+if(m.axis===1&&m.layer===1){ /* U: flick de indicador */
+active=m.dir<0?right:left;
+active.dx+=m.dir*52*disp;active.dy+=10*grip;}
+else if(m.axis===1&&m.layer===-1){ /* D: anelar puxa embaixo */
+active=m.dir>0?left:right;
+active.dx+=m.dir*46*disp;active.dy-=8*grip;}
+else if(m.axis===0){ /* R/L: rolagem de pulso */
+active=m.layer>0?right:left;
+active.dy+=m.dir*56*disp;
+active.rot+=(m.layer>0?-1:1)*m.dir*0.13*disp;}
+else{ /* F/B: torção polegar/indicador */
+active=m.layer>0?right:left;
+active.rot+=-m.dir*0.17*disp;active.dy+=m.dir*16*disp;}
+active.curl+=0.4*grip;
+const firm=active===left?right:left;
+firm.curl+=0.22*grip;
+firm.dx+=firm===left?9*grip:-9*grip;}
+return{left,right};}
+function applyPose(ctx,pose){
+ctx.translate(pose.pivot[0]+pose.dx,pose.pivot[1]+pose.dy);
+ctx.rotate(pose.rot);
+ctx.translate(-pose.pivot[0],-pose.pivot[1]);}
+function drawLeftBehind(ctx,pose,now){
+const open=E.gripOpen,t=now/1000;
+ctx.save();applyPose(ctx,pose);
+drawMass(ctx,[[-90,960],[-40,800],[46,712],[150,700],[222,790],[216,960]],
+[96,760],[216,700],[0,960]);
+drawMass(ctx,[[38,858],[6,660],[22,478],[76,372],[158,330],[226,392],
+[238,600],[222,796],[140,872]],[96,420],[238,420],[20,700]);
+ctx.strokeStyle="rgba(140,75,35,0.18)";ctx.lineWidth=3;ctx.lineCap="round";
+for(const[tx,ty]of[[150,402],[142,520],[146,634]]){
+ctx.beginPath();ctx.moveTo(tx-40,ty+120);
+ctx.quadraticCurveTo(tx-14,ty+50,tx,ty);ctx.stroke();}
+ctx.fillStyle="rgba(156,85,39,0.16)";
+for(const[kx,ky]of[[150,402],[142,520],[146,634],[158,734]]){
+ctx.beginPath();ctx.ellipse(kx,ky,30,20,0.3,0,Math.PI*2);ctx.fill();}
+/* quatro pontas de apoio espiando atrás da silhueta esquerda */
+const tips=[[398,196,67],[516,182,71],[630,188,67],[732,206,55]];
+tips.forEach((tip,i)=>{
+const[y,tipX,w]=tip;
+const tap=Math.sin(t*2.2+i*1.4)*3;
+const ex=tipX-44*open,ey=y+tap+26*open;
+drawDigit(ctx,[[118,y+66],[150,y+40],[176,ey+16],[ex,ey]],
+[1.08*w,1.02*w,0.95*w,0.88*w],{creases:[0.45]});});
 ctx.restore();}
-function drawHandFront(ctx,cx,cy,H,side,open,grip,bob,flick){
-ctx.save();handTransform(ctx,cx,cy,H,side,open,grip,bob);
-const lift=open*H*0.3;
-/* dedo médio por cima, atrás do indicador */
-capsule(ctx,H*1.06,-H*0.78-lift,H*0.72,-H*0.94-lift,H*0.155,SKIN.dark);
-nail(ctx,H*0.7,-H*0.945-lift,-2.75,H*0.1);
-/* indicador por cima da borda de cima — é ele que dá o flick */
-const ix=H*(0.5-flick*0.14),iy=-H*(0.86+flick*0.1)-lift;
-capsule(ctx,H*1.08,-H*0.66-lift*0.6,ix,iy,H*0.175,SKIN.base);
-crease(ctx,H*0.86,-H*0.78-lift*0.8,-0.5,H*0.11);
-crease(ctx,H*0.68,-H*0.84-lift,-0.35,H*0.1);
-nail(ctx,ix-H*0.015,iy-H*0.01,Math.atan2(iy+H*0.66,ix-H*1.08),H*0.115);
-/* polegar na frente, segurando o canto de baixo */
-const tx=H*(0.58+open*0.22),ty=H*(0.52+open*0.18);
-capsule(ctx,H*1.04,H*0.78,tx,ty,H*0.21,SKIN.base);
-crease(ctx,H*0.84,H*0.66,-0.7,H*0.13);
-crease(ctx,H*0.7,H*0.58,-0.7,H*0.12);
-nail(ctx,tx-H*0.02,ty-H*0.015,Math.atan2(ty-H*0.78,tx-H*1.04),H*0.14);
-/* almofada da palma encostando na lateral de baixo */
-ctx.fillStyle=SKIN.light;ctx.strokeStyle=SKIN.line;ctx.lineWidth=2;
-ctx.save();ctx.translate(H*1.02,H*0.72);ctx.rotate(0.5);
-ctx.beginPath();ctx.ellipse(0,0,H*0.17,H*0.3,0,0,Math.PI*2);
+function drawLeftFront(ctx,pose){
+const open=E.gripOpen,curl=pose.curl;
+ctx.save();applyPose(ctx,pose);
+/* mound tenar */
+const mx=150-30*open,my=838+40*open;
+const mg=ctx.createRadialGradient(mx-24,my-24,8,mx,my,110);
+mg.addColorStop(0,SKIN.light);mg.addColorStop(0.55,SKIN.base);
+mg.addColorStop(1,SKIN.shadow);
+ctx.fillStyle=mg;ctx.strokeStyle=SKIN.outline;ctx.lineWidth=2.6;
+ctx.save();ctx.translate(mx,my);ctx.rotate(-0.55);
+ctx.beginPath();ctx.ellipse(0,0,108,78,0,0,Math.PI*2);
 ctx.fill();ctx.stroke();ctx.restore();
+/* polegar grosso no canto inferior-esquerdo da face */
+const tipX=396-104*open-7*curl,tipY=742+84*open+5*curl;
+drawDigit(ctx,[[96,896],[196,842],[292,792],[tipX-44,tipY+16],[tipX,tipY]],
+[106,100,88,79,70],{nail:true,creases:[0.5],shadow:true});
 ctx.restore();}
-function drawCube(ctx,cx,cy,H,now){
-const p=S.current;
-const revealed=S.revealed;
-const targetYaw=revealed?0:-0.32,targetPitch=revealed?0:-0.24;
-E.yaw+=(targetYaw-E.yaw)*0.07;
-E.pitch+=(targetPitch-E.pitch)*0.07;
-E.gap+=(((revealed?0.06:1))-E.gap)*0.08;
-E.open+=(((revealed?1:0))-E.open)*0.06;
-E.shake*=0.86;
-const bob=Math.sin(now/620)*H*0.012;
-const shakeX=(Math.random()-0.5)*E.shake*H*0.03;
-const shakeY=(Math.random()-0.5)*E.shake*H*0.03;
-const ccx=cx+shakeX,ccy=cy+bob+shakeY;
-/* sombra */
+function drawRightBehind(ctx,pose,now){
+const open=E.gripOpen,t=now/1000;
+ctx.save();applyPose(ctx,pose);
+drawMass(ctx,[[1080,470],[952,452],[856,500],[824,604],[880,706],
+[1010,736],[1080,700]],[950,520],[824,560],[1080,700]);
+drawMass(ctx,[[972,640],[986,448],[946,306],[862,232],[782,262],
+[752,420],[772,596],[862,682]],[900,330],[752,420],[972,640]);
+ctx.strokeStyle="rgba(140,75,35,0.18)";ctx.lineWidth=3;ctx.lineCap="round";
+for(const[tx,ty]of[[842,292],[856,404],[868,516]]){
+ctx.beginPath();ctx.moveTo(tx+60,ty+110);
+ctx.quadraticCurveTo(tx+24,ty+44,tx,ty);ctx.stroke();}
+ctx.fillStyle="rgba(156,85,39,0.16)";
+for(const[kx,ky]of[[842,292],[856,404],[868,516]]){
+ctx.beginPath();ctx.ellipse(kx,ky,28,19,-0.3,0,Math.PI*2);ctx.fill();}
+const tap=Math.sin(t*2.2+2)*3;
+/* médio atrás do topo-direita */
+drawDigit(ctx,[[884,300],[838,238],[796+36*open,196+20*open+tap]],
+[69,65,58],{creases:[0.45]});
+/* anelar atrás da borda direita */
+drawDigit(ctx,[[906,430],[864,392],[836+40*open,356+22*open-tap]],
+[65,61,54],{creases:[0.45]});
+ctx.restore();}
+function drawRightFront(ctx,pose,now){
+const open=E.gripOpen,curl=pose.curl,t=now/1000;
+ctx.save();applyPose(ctx,pose);
+/* indicador por cima da borda superior, pronto pro flick do U */
+const tap=Math.sin(t*2.6)*4;
+const ix=688+110*open+8*curl,iy=196+tap-46*open-4*curl;
+drawDigit(ctx,[[924,306],[852,240],[774,204],[ix+42,iy+2],[ix,iy]],
+[73,69,64,58,52],{nail:true,creases:[0.38,0.66],shadow:true});
+/* polegar pressionando a borda direita da face */
+const tx=792+104*open+7*curl,ty=502+52*open+4*curl;
+drawDigit(ctx,[[968,604],[906,554],[tx+52,ty+14],[tx,ty]],
+[102,94,82,70],{nail:true,creases:[0.52],shadow:true});
+ctx.restore();}
+function texturedTriangle(ctx,img,sx,sy,sw,sh,p0,p1,p2,u0,v0,u1,v1,u2,v2){
+const x0=sx+u0*sw,y0=sy+v0*sh,x1=sx+u1*sw,y1=sy+v1*sh,
+x2=sx+u2*sw,y2=sy+v2*sh;
+const den=(x1-x2)*(y0-y2)-(x0-x2)*(y1-y2);
+if(Math.abs(den)<0.0001)return;
+const a=((p1[0]-p2[0])*(y0-y2)-(p0[0]-p2[0])*(y1-y2))/den;
+const b=((p1[1]-p2[1])*(y0-y2)-(p0[1]-p2[1])*(y1-y2))/den;
+const c=((x1-x2)*(p0[0]-p2[0])-(x0-x2)*(p1[0]-p2[0]))/den;
+const d=((x1-x2)*(p0[1]-p2[1])-(x0-x2)*(p1[1]-p2[1]))/den;
+const e=p2[0]-a*x2-c*y2,f=p2[1]-b*x2-d*y2;
 ctx.save();
-ctx.fillStyle="rgba(0,0,0,.45)";
-ctx.beginPath();ctx.ellipse(cx,cy+H*1.32,H*1.05,H*0.16,0,0,Math.PI*2);
-ctx.fill();ctx.restore();
-if(E.golden){
-const glow=ctx.createRadialGradient(ccx,ccy,H*0.4,ccx,ccy,H*1.7);
-glow.addColorStop(0,"rgba(255,197,49,.34)");glow.addColorStop(1,"rgba(255,197,49,0)");
-ctx.fillStyle=glow;ctx.fillRect(ccx-H*1.7,ccy-H*1.7,H*3.4,H*3.4);}
-const grip=E.turn?0.6:0.25+Math.sin(now/900)*0.08;
-E.grip+=(grip-E.grip)*0.12;
-drawHandBack(ctx,ccx,ccy,H,-1,E.open,E.grip,0);
-drawHandBack(ctx,ccx,ccy,H,1,E.open,E.grip,0);
-/* projeção 3D com perspectiva */
-const F=6.2;
+ctx.beginPath();
+const cx=(p0[0]+p1[0]+p2[0])/3,cy=(p0[1]+p1[1]+p2[1])/3;
+[p0,p1,p2].forEach((p,i)=>{
+const ex=cx+(p[0]-cx)*1.03,ey=cy+(p[1]-cy)*1.03;
+if(i===0)ctx.moveTo(ex,ey);else ctx.lineTo(ex,ey);});
+ctx.closePath();ctx.clip();
+ctx.transform(a,b,c,d,e,f);
+ctx.drawImage(img,0,0);
+ctx.restore();}
+function shadeColor(hex,k){
+const n=parseInt(hex.slice(1),16);
+const r=Math.min(255,Math.round(((n>>16)&255)*k));
+const g=Math.min(255,Math.round(((n>>8)&255)*k));
+const b=Math.min(255,Math.round((n&255)*k));
+return`rgb(${r},${g},${b})`;}
+function drawCubeScene(ctx,w,h,now){
+const scale=Math.min(w/1000,h/920);
+ctx.save();
+ctx.translate(w/2,h/2);ctx.scale(scale,scale);ctx.translate(-500,-460);
+/* halo + anéis + brilhos orbitando */
+const goldenReveal=E.golden&&S.revealed;
+const halo=ctx.createRadialGradient(500,470,10,500,470,500);
+if(goldenReveal){
+halo.addColorStop(0,"rgba(255,197,49,0.4)");
+halo.addColorStop(0.55,"rgba(255,138,0,0.14)");}
+else{
+halo.addColorStop(0,"rgba(124,58,237,0.5)");
+halo.addColorStop(0.55,"rgba(254,44,85,0.15)");}
+halo.addColorStop(1,"rgba(18,8,31,0)");
+ctx.fillStyle=halo;ctx.fillRect(0,0,1000,920);
+ctx.strokeStyle="rgba(255,255,255,0.2)";ctx.lineWidth=3;
+ctx.setLineDash([4,16]);ctx.lineDashOffset=-now/90;
+ctx.beginPath();ctx.ellipse(500,480,452,420,0,0,Math.PI*2);ctx.stroke();
+ctx.setLineDash([]);
+ctx.strokeStyle="rgba(255,255,255,0.13)";ctx.lineWidth=2;
+ctx.beginPath();ctx.ellipse(500,480,482,448,0,0,Math.PI*2);ctx.stroke();
+for(let i=0;i<14;i++){
+const ang=now/2400+i*(Math.PI*2/14);
+const sx=500+Math.cos(ang)*452,sy=480+Math.sin(ang)*420;
+ctx.fillStyle=`rgba(255,217,77,${0.35+0.3*Math.sin(now/300+i)})`;
+ctx.beginPath();ctx.arc(sx,sy,4,0,Math.PI*2);ctx.fill();}
+/* sombra de contato */
+ctx.fillStyle="rgba(0,0,0,0.4)";
+ctx.beginPath();ctx.ellipse(500,806,300,42,0,0,Math.PI*2);ctx.fill();
+const poses=handPoses(now);
+drawLeftBehind(ctx,poses.left,now);
+drawRightBehind(ctx,poses.right,now);
+/* cubo 3D real */
+const reveal=E.revealFrac;
+const bob=Math.sin(now/1400)*5;
+const swayY=Math.sin(now/1000*0.55)*0.04;
+const swayX=Math.sin(now/1000*0.42+1.3)*0.028;
+const rotY=(0.24+swayY)*(1-reveal);
+const rotX=(-0.22+swayX)*(1-reveal);
+const cx=474+(500-474)*reveal;
+const cy=432+bob+(470-432-bob)*reveal;
+const zoom=1+0.05*reveal;
+let sliceAng=0,counterAng=0;
+if(E.move){
+const raw=E.move.raw;
+sliceAng=E.move.dir*(Math.PI/2)*turnProgress(raw);
+counterAng=-0.045*Math.sin(Math.PI*raw)*E.move.dir;}
+const light=(()=>{const v=[-0.38,0.72,0.82];
+const l=Math.hypot(...v);return v.map((c)=>c/l);})();
+const view=(v,inSlice)=>{
+let q=v;
+if(inSlice&&sliceAng!==0)q=rotAng(q,E.move.axis,sliceAng);
+if(counterAng!==0&&E.move)q=rotAng(q,E.move.axis,counterAng);
+q=rotAng(q,1,rotY);q=rotAng(q,0,rotX);
+return q;};
 const project=(v)=>{
-let q=rotAxis(v,"y",E.yaw);
-q=rotAxis(q,"x",E.pitch);
-const s=F/(F-q[2]);
-return [ccx+q[0]*H*s,ccy+q[1]*H*s,q[2],s];};
-const orient=(v)=>{
-let q=rotAxis(v,"y",E.yaw);
-return rotAxis(q,"x",E.pitch);};
-/* núcleo escuro do cubo (preenche as frestas durante o giro) */
-const coreFaces=FACES.map((face)=>{
-const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>{
-const v=[face.n[0]*0.985+face.u[0]*a+face.v[0]*b,
-face.n[1]*0.985+face.u[1]*a+face.v[1]*b,
-face.n[2]*0.985+face.u[2]*a+face.v[2]*b];
-return project(v);});
-return {corners,z:corners.reduce((s,c)=>s+c[2],0)/4,
-nz:orient(face.n)[2]};}).filter((f)=>f.nz>0.02)
-.sort((a,b)=>a.z-b.z);
-for(const face of coreFaces){
-ctx.fillStyle=E.golden?"#3a2703":"#14101d";
-roundQuad(ctx,face.corners,H*0.07);ctx.fill();}
-/* giro atual */
-let turnAng=0,turnT=0;
-if(E.turn){
-turnT=clamp((now-E.turn.t0)/E.turn.dur,0,1);
-turnAng=turnAngle(turnT)*E.turn.dir;
-if(!E.turn.whooshed&&turnT>0.27){E.turn.whooshed=true;
-if(S.soundEnabled)sound.whoosh();}}
-const rand=rng(E.seed);
-const palette=E.golden?GOLD_COLORS:CUBE_COLORS;
-const stickerColors=STICKERS.map(()=>palette[Math.floor(rand()*palette.length)]);
-const gap=0.028*E.gap+0.004;
-const drawList=[];
-STICKERS.forEach((st,i)=>{
-const axisIdx=E.turn?(E.turn.axis==="x"?0:E.turn.axis==="y"?1:2):-1;
-const inSlice=E.turn&&st.cubie[axisIdx]===E.turn.layer;
-let center=st.center,u=st.u,v=st.v,n=st.n;
-if(inSlice&&turnAng!==0){
-center=rotAxis(center,E.turn.axis,turnAng);
-u=rotAxis(u,E.turn.axis,turnAng);
-v=rotAxis(v,E.turn.axis,turnAng);
-n=rotAxis(n,E.turn.axis,turnAng);}
-const nz=orient(n)[2];
-if(nz<=0.03)return;
-let a=1/3-gap;
-const frontIdx=st.face===0?st.row*3+st.col:-1;
-if(frontIdx>=0&&frontIdx===E.popIdx){
-const k=clamp((now-E.popAt)/200,0,1);
-a*=0.55+0.45*(1-Math.pow(1-k,3))+Math.sin(k*Math.PI)*0.06;}
-const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([su,sv])=>{
-const pt=[center[0]+u[0]*su*a+v[0]*sv*a,
-center[1]+u[1]*su*a+v[1]*sv*a,
-center[2]+u[2]*su*a+v[2]*sv*a];
-return project(pt);});
-const backA=a+gap*0.95+0.012;
-const backCorners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([su,sv])=>{
-const pt=[center[0]+u[0]*su*backA+v[0]*sv*backA-n[0]*0.02,
-center[1]+u[1]*su*backA+v[1]*sv*backA-n[1]*0.02,
-center[2]+u[2]*su*backA+v[2]*sv*backA-n[2]*0.02];
-return project(pt);});
-drawList.push({st,i,frontIdx,corners,backCorners,
-z:corners.reduce((s,c)=>s+c[2],0)/4,shade:0.55+0.45*nz});});
-drawList.sort((a,b)=>a.z-b.z);
+const persp=FOCAL/(FOCAL-v[2]*UNIT);
+return[cx+v[0]*UNIT*persp*zoom,cy+v[1]*UNIT*persp*zoom,v[2]];};
 const img=E.img;
 const side=img?Math.min(img.naturalWidth,img.naturalHeight):0;
-const sx0=img?(img.naturalWidth-side)/2:0,sy0=img?(img.naturalHeight-side)/2:0;
-for(const item of drawList){
-ctx.fillStyle=E.golden?"#2e1f02":"#0d0a14";
-roundQuad(ctx,item.backCorners,H*0.045);ctx.fill();
-const isPhoto=item.frontIdx>=0&&E.placed.has(item.frontIdx)&&img;
+const sx0=img?(img.naturalWidth-side)/2:0;
+const sy0=img?(img.naturalHeight-side)/2:0;
+const faces=[];
+for(const cubie of E.cubies){
+const inSlice=E.move&&cubie.pos[E.move.axis]===E.move.layer;
+for(const st of cubie.stickers){
+const nView=view(st.n,inSlice);
+if(nView[2]<=0.02)continue;
+const r=[st.n[1]*st.u[2]-st.n[2]*st.u[1],
+st.n[2]*st.u[0]-st.n[0]*st.u[2],
+st.n[0]*st.u[1]-st.n[1]*st.u[0]];
+const center=[cubie.pos[0]+st.n[0]*0.5,cubie.pos[1]+st.n[1]*0.5,
+cubie.pos[2]+st.n[2]*0.5];
+const corner=(a,b)=>project(view([
+center[0]+r[0]*a+st.u[0]*b,
+center[1]+r[1]*a+st.u[1]*b,
+center[2]+r[2]*a+st.u[2]*b],inSlice));
+const diffuse=Math.max(0,nView[0]*light[0]+nView[1]*light[1]+
+nView[2]*light[2]);
+faces.push({st,corners:[corner(-0.5,0.5),corner(0.5,0.5),
+corner(0.5,-0.5),corner(-0.5,-0.5)],
+z:view(center,inSlice)[2],diffuse});}}
+faces.sort((a,b)=>a.z-b.z);
+for(const face of faces){
+const intensity=0.52+0.55*face.diffuse;
+/* corpo plástico */
+ctx.fillStyle=shadeColor(goldenReveal?"#3a2a08":"#1c1428",
+0.7+0.55*face.diffuse);
+roundQuad(ctx,face.corners,13);ctx.fill();
+ctx.strokeStyle="rgba(255,255,255,0.09)";ctx.lineWidth=1.6;ctx.stroke();
+/* adesivo com inset; no reveal as frestas somem */
+const inset=0.865+reveal*0.125;
+const ccx=face.corners.reduce((s,c)=>s+c[0],0)/4;
+const ccy=face.corners.reduce((s,c)=>s+c[1],0)/4;
+const inner=face.corners.map((c)=>[ccx+(c[0]-ccx)*inset,
+ccy+(c[1]-ccy)*inset]);
+const radius=13*(1-reveal*0.55);
+const isPhoto=face.st.tile>=0&&img;
 if(isPhoto){
-const [tl,tr,,bl]=item.corners;
+const col=face.st.tile%3,row=Math.floor(face.st.tile/3);
+const cell=side/3,m=0.75;
+const tsx=sx0+col*cell+m,tsy=sy0+row*cell+m;
+const tsw=cell-2*m,tsh=cell-2*m;
 ctx.save();
-roundQuad(ctx,item.corners,H*0.04);ctx.clip();
-ctx.filter=filterFor(p);
-const col=item.frontIdx%3,row=Math.floor(item.frontIdx/3);
-const cell=side/3,pad=side*0.004*(1-E.gap)+side*0.001;
-ctx.setTransform(tr[0]-tl[0],tr[1]-tl[1],bl[0]-tl[0],bl[1]-tl[1],tl[0],tl[1]);
-ctx.drawImage(img,sx0+col*cell-pad,sy0+row*cell-pad,
-cell+pad*2,cell+pad*2,0,0,1,1);
-ctx.restore();
-ctx.save();
-roundQuad(ctx,item.corners,H*0.04);
-ctx.strokeStyle=E.golden?"rgba(255,197,49,.8)":"rgba(255,255,255,.16)";
-ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
-}else{
-ctx.save();
-roundQuad(ctx,item.corners,H*0.04);ctx.clip();
-ctx.fillStyle=stickerColors[item.i];
-ctx.fillRect(Math.min(...item.corners.map((c)=>c[0]))-2,
-Math.min(...item.corners.map((c)=>c[1]))-2,
-Math.max(...item.corners.map((c)=>c[0]))-Math.min(...item.corners.map((c)=>c[0]))+4,
-Math.max(...item.corners.map((c)=>c[1]))-Math.min(...item.corners.map((c)=>c[1]))+4);
-ctx.fillStyle=`rgba(10,4,24,${(1-item.shade)*0.85})`;
-ctx.fillRect(Math.min(...item.corners.map((c)=>c[0]))-2,
-Math.min(...item.corners.map((c)=>c[1]))-2,
-Math.max(...item.corners.map((c)=>c[0]))-Math.min(...item.corners.map((c)=>c[0]))+4,
-Math.max(...item.corners.map((c)=>c[1]))-Math.min(...item.corners.map((c)=>c[1]))+4);
-const gx=item.corners[0][0],gy=item.corners[0][1];
-const gloss=ctx.createLinearGradient(gx,gy,
-item.corners[2][0],item.corners[2][1]);
-gloss.addColorStop(0,"rgba(255,255,255,.38)");
-gloss.addColorStop(0.45,"rgba(255,255,255,0)");
+roundQuad(ctx,inner,radius);ctx.clip();
+ctx.filter=filterFor(S.current);
+texturedTriangle(ctx,img,tsx,tsy,tsw,tsh,
+inner[0],inner[1],inner[2],0,0,1,0,1,1);
+texturedTriangle(ctx,img,tsx,tsy,tsw,tsh,
+inner[0],inner[2],inner[3],0,0,1,1,0,1);
+ctx.filter="none";
+ctx.fillStyle=`rgba(10,4,24,${Math.max(0,(1.02-intensity)*0.42)})`;
+ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
+const gloss=ctx.createLinearGradient(inner[0][0],inner[0][1],
+inner[2][0],inner[2][1]);
+gloss.addColorStop(0,`rgba(255,255,255,${0.16*face.diffuse+0.03})`);
+gloss.addColorStop(0.5,"rgba(255,255,255,0)");
 ctx.fillStyle=gloss;
-ctx.fillRect(Math.min(...item.corners.map((c)=>c[0]))-2,
-Math.min(...item.corners.map((c)=>c[1]))-2,
-Math.max(...item.corners.map((c)=>c[0]))-Math.min(...item.corners.map((c)=>c[0]))+4,
-Math.max(...item.corners.map((c)=>c[1]))-Math.min(...item.corners.map((c)=>c[1]))+4);
-ctx.restore();}}
-/* foto inteira nítida por cima quando fecha (frestas somem) */
-if(revealed&&img&&E.open>0.55){
-const k=clamp((E.open-0.55)/0.45,0,1);
-const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
-project([a*0.995,b*0.995,1]));
-ctx.save();ctx.globalAlpha=k;
-roundQuad(ctx,corners,H*0.055);ctx.clip();
-ctx.filter=filterFor(p);
-const [tl,tr,,bl]=corners;
-ctx.setTransform(tr[0]-tl[0],tr[1]-tl[1],bl[0]-tl[0],bl[1]-tl[1],tl[0],tl[1]);
-ctx.drawImage(img,sx0,sy0,side,side,0,0,1,1);
+ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
 ctx.restore();
-ctx.save();ctx.globalAlpha=k;
-roundQuad(ctx,corners,H*0.055);
-ctx.strokeStyle=E.golden?"#ffc531":"rgba(255,255,255,.35)";
-ctx.lineWidth=E.golden?4:2;ctx.stroke();ctx.restore();}
-/* mãos na frente: polegares e indicadores */
-let flickL=0,flickR=0;
-if(E.turn){
-const f=turnT<0.26?-turnT/0.26*0.5:
-turnT<0.62?Math.sin((turnT-0.26)/0.36*Math.PI):0;
-if(E.turn.hand<0)flickL=f;else flickR=f;}
-drawHandFront(ctx,ccx,ccy,H,-1,E.open,E.grip,0,flickL);
-drawHandFront(ctx,ccx,ccy,H,1,E.open,E.grip,0,flickR);
+roundQuad(ctx,inner,radius);
+ctx.strokeStyle="rgba(255,255,255,0.14)";ctx.lineWidth=1.2;ctx.stroke();
+/* brilho da peça que acabou de chegar em casa */
+const landed=E.landedAt[face.st.tile]||0;
+const age=now-landed;
+if(landed&&age<700){
+ctx.strokeStyle=E.golden?`rgba(255,197,49,${1-age/700})`:
+`rgba(37,244,238,${1-age/700})`;
+ctx.lineWidth=6;roundQuad(ctx,inner,radius);ctx.stroke();}}
+else{
+ctx.save();
+roundQuad(ctx,inner,radius);ctx.clip();
+ctx.fillStyle=shadeColor(face.st.color,intensity);
+ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
+const gloss=ctx.createLinearGradient(inner[0][0],inner[0][1],
+inner[2][0],inner[2][1]);
+gloss.addColorStop(0,`rgba(255,255,255,${0.16*face.diffuse+0.03})`);
+gloss.addColorStop(0.5,"rgba(255,255,255,0)");
+ctx.fillStyle=gloss;
+ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
+ctx.restore();}}
+/* moldura dourada pulsante no fechamento dourado */
+if(goldenReveal&&reveal>0.6){
+const half=UNIT*1.5*zoom*(FOCAL/(FOCAL-UNIT));
+ctx.strokeStyle=`rgba(255,197,49,${0.55+0.35*Math.sin(now/220)})`;
+ctx.lineWidth=7;
+roundQuad(ctx,[[cx-half,cy-half],[cx+half,cy-half],
+[cx+half,cy+half],[cx-half,cy+half]],26);
+ctx.stroke();}
+drawLeftFront(ctx,poses.left);
+drawRightFront(ctx,poses.right,now);
 /* confetes da comemoração */
 for(const particle of E.particles){
 const t=(now-particle.born)/1000;
 if(t>2.4)continue;
-const x=(particle.x+particle.vx*t)*ctx.canvas.clientWidth;
-const y=(particle.y+particle.vy*t+0.55*t*t)*ctx.canvas.clientHeight;
+const x=particle.x+particle.vx*t;
+const y=particle.y+particle.vy*t+320*t*t;
 ctx.save();ctx.translate(x,y);
-ctx.rotate(t*6+particle.x*10);
+ctx.rotate(t*6+particle.x*0.01);
 ctx.globalAlpha=Math.max(0,1-t/2.4);
 ctx.fillStyle=particle.color;
-const s=H*0.045;
-ctx.fillRect(-s/2,-s/4,s,s/2);
+ctx.fillRect(-9,-4.5,18,9);
 ctx.restore();}
-ctx.globalAlpha=1;}
+ctx.globalAlpha=1;
+ctx.restore();}
 function canvasLoop(){
 requestAnimationFrame(canvasLoop);
 const canvas=$("tela");
@@ -1294,16 +1477,19 @@ if(canvas.width!==pw||canvas.height!==ph){
 canvas.width=pw;canvas.height=ph;}
 const ctx=canvas.getContext("2d");
 if(!ctx)return;
+const now=performance.now();
+/* reveal e abertura das mãos suavizados por frame */
+E.revealFrac=S.revealed?clamp((now-E.revealAt)/950,0,1):0;
+const gripTarget=S.revealed?1:0;
+E.gripOpen+=(gripTarget-E.gripOpen)*0.055;
+if(E.move){
+E.move.raw=clamp((now-E.move.t0)/E.move.dur,0,1);
+if(!E.move.flicked&&E.move.raw>=0.15){
+E.move.flicked=true;
+if(S.soundEnabled)sound.whoosh();}}
 ctx.setTransform(dpr,0,0,dpr,0,0);
 ctx.clearRect(0,0,w,h);
-/* brilho de fundo atrás do cubo */
-const bg=ctx.createRadialGradient(w/2,h*0.46,10,w/2,h*0.46,Math.max(w,h)*0.62);
-bg.addColorStop(0,"rgba(123,92,255,.28)");
-bg.addColorStop(0.55,"rgba(254,44,85,.10)");
-bg.addColorStop(1,"rgba(18,8,31,0)");
-ctx.fillStyle=bg;ctx.fillRect(0,0,w,h);
-const H=Math.min(w*0.335,h*0.375);
-drawCube(ctx,w/2,h*0.47,H,performance.now());}
+drawCubeScene(ctx,w,h,now);}
 function toggleFullscreen(){
 if(document.fullscreenElement)
 document.exitFullscreen().catch(()=>undefined);
