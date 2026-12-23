@@ -32,8 +32,6 @@ header{flex:none;height:42px;display:flex;align-items:center;gap:8px;padding:6px
 #hdrSpacer{flex:1}
 .hdrCount{display:inline-flex;align-items:center;gap:4px;font-size:14px;line-height:20px;font-weight:700}
 #hdrLikes{color:var(--accent)}#hdrRaces{color:var(--gold)}
-#wakeBadge{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-size:11px;line-height:16px;font-weight:800;background:rgba(0,0,0,.5);color:#7dffb0;pointer-events:none}
-#wakeBadge .dot{width:7px;height:7px;border-radius:999px;background:#2fe673;box-shadow:0 0 8px #2fe673}
 #stageWrap{position:relative;flex:1;min-height:0}
 #tela{position:absolute;inset:0;display:block;width:100%;height:100%}
 #idleOverlay{position:absolute;left:0;right:0;top:6%;z-index:15;text-align:center;padding:0 20px;pointer-events:none}
@@ -105,7 +103,6 @@ nav#controls.invisible{visibility:hidden}
 <a id="btnBack" href="../" aria-label="Voltar pra galeria de jogos"></a>
 <span id="pill"></span>
 <span id="hdrSpacer"></span>
-<span id="wakeBadge" hidden><span class="dot"></span>tela acesa</span>
 <span id="hdrViewers" class="hdrCount" hidden></span>
 <span id="hdrLikes" class="hdrCount"></span>
 <span id="hdrRaces" class="hdrCount"></span>
@@ -611,18 +608,17 @@ el.className="toast animate-pop-in "+kind;el.textContent=text;
 const box=$("toasts");box.appendChild(el);
 while(box.children.length>3)box.removeChild(box.firstChild);
 window.setTimeout(()=>{if(el.parentNode)el.parentNode.removeChild(el);},4200);}
-/* Trava de tela acesa, com selinho e reacquire ao voltar pra aba */
+/* Trava de tela acesa (sem selinho na tela) e reacquire ao voltar pra aba */
 let wakeLock=null;
 async function requestWakeLock(){
 try{
 if(wakeLock&&!wakeLock.released)return;
 if(navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");
-$("wakeBadge").hidden=false;
-wakeLock.addEventListener("release",()=>{wakeLock=null;$("wakeBadge").hidden=true;});}
+wakeLock.addEventListener("release",()=>{wakeLock=null;});}
 }catch(e){}}
 async function releaseWakeLock(){
 try{if(wakeLock)await wakeLock.release();}catch(e){}
-wakeLock=null;$("wakeBadge").hidden=true;}
+wakeLock=null;}
 document.addEventListener("visibilitychange",()=>{
 if(document.visibilityState==="visible"&&(S.testMode||S.connState==="connected"))
 void requestWakeLock();});
