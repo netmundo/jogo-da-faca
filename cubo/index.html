@@ -105,7 +105,6 @@ letter-spacing:.025em;color:var(--dim)}
 padding:4px 10px 4px 4px;font-size:12px;line-height:16px;font-weight:700;
 background:var(--surface);color:var(--text);white-space:nowrap}
 .chip.gift{background:var(--gold);color:#000}
-.chip img{width:24px;height:24px;border-radius:999px;object-fit:cover}
 .chip .ini{display:flex;width:24px;height:24px;align-items:center;justify-content:center;
 border-radius:999px;background:var(--surface-alt);font-size:10px}
 #shelfBand{flex:none;height:48px;padding:0 12px}
@@ -657,11 +656,11 @@ html+=`<span id="queueEmpty">${S.connState==="connected"||S.testMode?
 "ninguém esperando — comenta ou manda presente!":
 "conecta na live ou toca em Teste"}</span>`;
 }else{
-html+=S.queue.slice(0,10).map((p)=>{
-const img=p.avatarDataUrl||p.avatarUrl?
-`<img src="${esc(p.avatarDataUrl||p.avatarUrl)}" alt="">`:
-`<span class="ini">${esc(p.uniqueId.slice(0,1).toUpperCase())}</span>`;
-return `<span class="chip${p.trigger==="gift"?" gift":""}">${img}@${esc(p.uniqueId)}${p.trigger==="gift"?icon("gift",13):""}</span>`;}).join("");}
+/* Fila SEM foto (pedido do Railson): quem ainda vai montar aparece só
+   com ícone genérico e @. A foto da pessoa só pode aparecer no cubo,
+   peça a peça, quando a montagem dela começar — nunca antes. */
+html+=S.queue.slice(0,10).map((p)=>
+`<span class="chip${p.trigger==="gift"?" gift":""}"><span class="ini">?</span>@${esc(p.uniqueId)}${p.trigger==="gift"?icon("gift",13):""}</span>`).join("");}
 row.innerHTML=html;}
 function renderShelf(){
 const row=$("shelfRow");
@@ -928,11 +927,15 @@ else E.colorFrom=E.colorFrac;
 E.phase="scramble";
 /* congela as cores enquanto as mãos voltam a segurar o cubo */
 E.colorT0=performance.now();E.colorDur=1e9;
-E.img=img;E.filter=filterFor(p);E.foundAt={};
+/* A foto nova NÃO entra no cubo agora: ela fica guardada fora do estado
+   visual durante o embaralhamento e a fase só em cores. E.img só vira a
+   foto desta pessoa quando a montagem começar (fase "solve"), e mesmo
+   assim cada peça só aparece quando é encontrada. */
+E.foundAt={};
 E.move=null;E.turn=null;
 E.golden=p.golden;E.particles=[];E.landedAt={};
 E.unrevealAt=performance.now(); /* cubo volta da frente pro ângulo 3D */
-S.pieces=piecesHome(E.cubies);
+S.pieces=0; /* foto nova ainda não começou: nada dela aparece */
 renderBanner();
 /* Mãos voltam a segurar o cubo (fecham a pegada) antes de embaralhar */
 await sleep(hadPhoto?560:220);
@@ -950,7 +953,6 @@ E.turn=E.move;
 await sleep(scrambleDur);
 applyTracked(move);
 E.move=null;E.turn=null;
-S.pieces=piecesHome(E.cubies);
 if(S.soundEnabled)sound.click(p.golden);
 renderBanner();
 await sleep(24); /* regrip curtinho: ritmo de embaralhamento */}
@@ -959,15 +961,13 @@ E.colorFrac=1;E.imgPrev=null;E.prevFoundAt={};
 E.phase="colors";S.scrambling=false;
 renderBanner();
 await sleep(300); /* mostra o cubo só em cores antes de montar */
+/* Agora sim começa a montar a foto desta pessoa: ela entra no estado
+   visual, mas NENHUMA peça aparece de uma vez — nem as que já nasceram
+   em casa no embaralhamento. Cada peça só aparece depois de um giro da
+   montagem encontrá-la em casa, até fechar inteira no final. */
+E.img=img;E.filter=filterFor(p);E.foundAt={};
 E.phase="solve";
-/* Peças que já nascem em casa são as primeiras encontradas */
-for(const cubie of E.cubies)for(const st of cubie.stickers){
-if(st.tile<0)continue;
-const col=st.tile%3,row=Math.floor(st.tile/3);
-if(st.n[2]===1&&st.u[1]===-1&&cubie.pos[0]===col-1&&
-cubie.pos[1]===row-1&&!E.foundAt[st.tile])
-E.foundAt[st.tile]=performance.now();}
-S.pieces=Object.keys(E.foundAt).length;
+S.pieces=0;
 renderBanner();
 const solution=solutionFromHistory();
 const dur=moveDurMs(p,solution.length||1);
@@ -1511,9 +1511,10 @@ if(E.phase==="scramble"){
 if(E.imgPrev&&E.prevFoundAt[face.st.tile])
 drawTile(E.imgPrev,E.filterPrev,
 1-smoothstep(0.3,1,E.colorFrac));
-}else if(E.phase!=="colors"){
-/* montando: só aparece a peça da próxima foto já encontrada;
-   o resto continua só em cores até ser achado */
+}else if(E.phase==="solve"||E.phase==="reveal"){
+/* montando/fechando: só aparece a peça da foto já encontrada;
+   o resto continua só em cores até ser achado. Em qualquer outra
+   fase (embaralhando, só cores, parado) a foto nova não é desenhada. */
 const foundAt=E.foundAt[face.st.tile];
 if(foundAt)drawTile(img,E.filter,clamp((now-foundAt)/350,0,1));}
 ctx.filter="none";ctx.globalAlpha=1;
