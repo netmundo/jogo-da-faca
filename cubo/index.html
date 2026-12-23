@@ -583,7 +583,9 @@ const FACE_COLORS={right:"#e5383b",left:"#ff7b00",top:"#f8f9fa",
 bottom:"#ffd60a",back:"#2563eb",front:"#22a355"};
 /* Cor clássica de cada peça da face da foto: é o que aparece quando o
    embaralhamento termina e o cubo fica só em cores (vermelho, amarelo,
-   azul, laranja, verde, branco), antes de encontrar a próxima foto. */
+   azul, laranja, verde, branco). Depois disso as peças embaralhadas
+   passam a carregar os pedaços da próxima foto e viajam com eles
+   durante toda a montagem — pedaço nenhum surge do nada. */
 const TILE_COLORS=["#e5383b","#ffd60a","#2563eb",
 "#ff7b00","#22a355","#f8f9fa",
 "#2563eb","#e5383b","#ffd60a"];
@@ -591,7 +593,6 @@ const TILE_COLORS=["#e5383b","#ffd60a","#2563eb",
 const E={img:null,imgPrev:null,phase:"idle",
 colorFrac:1,colorFrom:1,colorT0:0,colorDur:1,
 filter:"none",filterPrev:"none",cubies:null,move:null,turn:null,landedAt:{},
-foundAt:{},prevFoundAt:{},
 gripOpen:0,revealFrac:0,unrevealAt:0,particles:[],golden:false,revealAt:0,
 history:[]};
 E.cubies=solvedCube();
@@ -658,7 +659,7 @@ html+=`<span id="queueEmpty">${S.connState==="connected"||S.testMode?
 }else{
 /* Fila SEM foto (pedido do Railson): quem ainda vai montar aparece só
    com ícone genérico e @. A foto da pessoa só pode aparecer no cubo,
-   peça a peça, quando a montagem dela começar — nunca antes. */
+   embaralhada nas peças, quando a montagem dela começar — nunca antes. */
 html+=S.queue.slice(0,10).map((p)=>
 `<span class="chip${p.trigger==="gift"?" gift":""}"><span class="ini">?</span>@${esc(p.uniqueId)}${p.trigger==="gift"?icon("gift",13):""}</span>`).join("");}
 row.innerHTML=html;}
@@ -911,17 +912,22 @@ async function mountParticipant(p,interruptible){
 const img=await resolveParticipantImage(p);
 const hadPhoto=!!(E.img||E.imgPrev);
 currentRef=p;S.current={...p};S.revealed=false;S.scrambling=true;
-/* Transição do Railson, sem corte seco: as mãos embaralham a foto
-   ANTERIOR (a que acabou de fechar alinhada); conforme embaralha, o
-   cubo fica só nas cores clássicas; aí a montagem vai encontrando as
-   peças da PRÓXIMA foto até fechar nítida. Se o aquecimento foi
-   interrompido no meio do embaralhamento, a foto anterior continua
-   sendo a mesma e as cores seguem de onde pararam. Se foi interrompido
-   no meio da montagem, só as peças já encontradas daquela foto entram
-   no embaralhamento (nada de foto aparecendo do nada). */
-if(E.phase!=="scramble"){
+/* Transição do Railson, física como um cubo de verdade: cada peça
+   CARREGA o seu pedaço da foto o tempo todo. As mãos embaralham a foto
+   ANTERIOR (os pedaços viajam com as peças girando); conforme embaralha,
+   os pedaços somem nas cores clássicas e o cubo fica só em cores, já
+   embaralhado. Só então, com o cubo embaralhado, as peças passam a
+   carregar os pedaços da PRÓXIMA foto — embaralhados, nunca alinhados —
+   e na montagem cada giro move os pedaços junto com as peças até
+   alinhar 9/9. Nenhum pedaço surge do nada durante a montagem.
+   Se o aquecimento foi interrompido no meio do embaralhamento, a foto
+   anterior continua sendo a mesma e as cores seguem de onde pararam.
+   Se foi interrompido no meio da montagem, aquela foto inteira (todos
+   os pedaços nas peças) entra no embaralhamento. */
+if(E.phase==="colors"){
+E.imgPrev=null;E.colorFrom=1;E.colorFrac=1;}
+else if(E.phase!=="scramble"){
 E.imgPrev=E.img;E.filterPrev=E.filter;
-E.prevFoundAt={...E.foundAt};
 E.colorFrom=E.img?0:1;E.colorFrac=E.colorFrom;}
 else E.colorFrom=E.colorFrac;
 E.phase="scramble";
@@ -929,9 +935,8 @@ E.phase="scramble";
 E.colorT0=performance.now();E.colorDur=1e9;
 /* A foto nova NÃO entra no cubo agora: ela fica guardada fora do estado
    visual durante o embaralhamento e a fase só em cores. E.img só vira a
-   foto desta pessoa quando a montagem começar (fase "solve"), e mesmo
-   assim cada peça só aparece quando é encontrada. */
-E.foundAt={};
+   foto desta pessoa com o cubo já embaralhado, e aí TODOS os pedaços
+   já estão nas peças, viajando com elas na montagem. */
 E.move=null;E.turn=null;
 E.golden=p.golden;E.particles=[];E.landedAt={};
 E.unrevealAt=performance.now(); /* cubo volta da frente pro ângulo 3D */
@@ -957,17 +962,18 @@ if(S.soundEnabled)sound.click(p.golden);
 renderBanner();
 await sleep(24); /* regrip curtinho: ritmo de embaralhamento */}
 /* Embaralhou tudo: cubo só nas cores clássicas, sem foto nenhuma */
-E.colorFrac=1;E.imgPrev=null;E.prevFoundAt={};
+E.colorFrac=1;E.imgPrev=null;
 E.phase="colors";S.scrambling=false;
 renderBanner();
 await sleep(300); /* mostra o cubo só em cores antes de montar */
-/* Agora sim começa a montar a foto desta pessoa: ela entra no estado
-   visual, mas NENHUMA peça aparece de uma vez — nem as que já nasceram
-   em casa no embaralhamento. Cada peça só aparece depois de um giro da
-   montagem encontrá-la em casa, até fechar inteira no final. */
-E.img=img;E.filter=filterFor(p);E.foundAt={};
+/* Agora sim: com o cubo embaralhado e só em cores, as peças passam a
+   carregar os pedaços da foto desta pessoa (embaralhados pelas faces,
+   com o filtro dela). Daqui em diante nenhum pedaço surge nem some:
+   cada giro da montagem move os pedaços junto com as peças, e a foto
+   vai se alinhando até fechar inteira e nítida no final. */
+E.img=img;E.filter=filterFor(p);
 E.phase="solve";
-S.pieces=0;
+S.pieces=piecesHome(E.cubies);
 renderBanner();
 const solution=solutionFromHistory();
 const dur=moveDurMs(p,solution.length||1);
@@ -981,20 +987,19 @@ applyTracked(move);
 E.move=null;E.turn=null;
 const after=piecesHome(E.cubies);
 const now=performance.now();
-for(const cubie of E.cubies)for(const st of cubie.stickers){
+/* brilho só na peça que acabou de chegar em casa (o pedaço da foto já
+   estava nela, viajando — nada surge do nada) */
+if(after>before)for(const cubie of E.cubies)for(const st of cubie.stickers){
 if(st.tile<0)continue;
 const col=st.tile%3,row=Math.floor(st.tile/3);
 if(st.n[2]===1&&st.u[1]===-1&&cubie.pos[0]===col-1&&
-cubie.pos[1]===row-1){
-/* achou a peça da próxima foto: ela aparece e fica */
-if(!E.foundAt[st.tile])E.foundAt[st.tile]=now;
-if(after>before&&!E.landedAt[st.tile])E.landedAt[st.tile]=now;}}
-S.pieces=Object.keys(E.foundAt).length;
+cubie.pos[1]===row-1&&!E.landedAt[st.tile])
+E.landedAt[st.tile]=now;}
+S.pieces=after;
 if(S.soundEnabled)sound.click(p.golden);
 renderBanner();
 await sleep(38); /* pausa de regrip entre movimentos */}
 /* Fechou: cubo vira de frente, frestas somem, mãos abrem e saem */
-for(let t=0;t<9;t++)if(!E.foundAt[t])E.foundAt[t]=performance.now();
 E.phase="reveal";
 S.pieces=9;S.revealed=true;E.revealAt=performance.now();
 spawnParticles();
@@ -1505,18 +1510,17 @@ roundQuad(ctx,inner,radius);ctx.clip();
 ctx.fillStyle=shadeColor(TILE_COLORS[face.st.tile],intensity);
 ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
 if(E.phase==="scramble"){
-/* embaralhando a foto ANTERIOR: ela vai sumindo nas cores clássicas
-   conforme os giros embaralham tudo (só as peças que estavam
-   encontradas dela, se a montagem anterior foi interrompida) */
-if(E.imgPrev&&E.prevFoundAt[face.st.tile])
+/* embaralhando a foto ANTERIOR: todos os pedaços viajam com as peças
+   girando e vão sumindo nas cores clássicas conforme embaralha tudo */
+if(E.imgPrev)
 drawTile(E.imgPrev,E.filterPrev,
 1-smoothstep(0.3,1,E.colorFrac));
 }else if(E.phase==="solve"||E.phase==="reveal"){
-/* montando/fechando: só aparece a peça da foto já encontrada;
-   o resto continua só em cores até ser achado. Em qualquer outra
-   fase (embaralhando, só cores, parado) a foto nova não é desenhada. */
-const foundAt=E.foundAt[face.st.tile];
-if(foundAt)drawTile(img,E.filter,clamp((now-foundAt)/350,0,1));}
+/* montando/fechando: TODOS os pedaços já estão nas peças desde o
+   cubo embaralhado, em força total, sem fade — cada giro move os
+   pedaços junto com as peças até alinhar. Em qualquer outra fase
+   (embaralhando, só cores, parado) a foto nova não é desenhada. */
+drawTile(img,E.filter,1);}
 ctx.filter="none";ctx.globalAlpha=1;
 ctx.fillStyle=`rgba(10,4,24,${Math.max(0,(1.02-intensity)*0.42)})`;
 ctx.fillRect(ccx-UNIT,ccy-UNIT,UNIT*2,UNIT*2);
