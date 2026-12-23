@@ -622,7 +622,7 @@ followEnabled:store.get("faca_follow","1")!=="0",
 soundEnabled:store.get("faca_som","1")!=="0",
 completedTotal:parseInt(store.get("faca_feitas","0"),10)||0,
 connState:"off",connDetail:"",testMode:false,showControls:true,sheet:"none",
-current:null,queue:[],shelf:[],likes:0,viewers:null,cuts:0,revealed:false};
+current:null,queue:[],shelf:[],likes:0,viewers:null,cuts:0,revealed:false,waitingNext:false};
 const queueRef=[];let currentRef=null,busy=false;
 const cooldown=new Map(),avatarCache=new Map();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
@@ -666,10 +666,10 @@ title.textContent="Comenta aí que tua foto aparece!";
 }else{
 title.className="font-display";
 title.innerHTML='<span class="at">@</span>'+esc(p.uniqueId);}
-let html=esc(triggerText(p));
-if(p.trigger!=="warmup"){
+let html=S.waitingNext?"esperando o próximo comentário":esc(triggerText(p));
+if(p.trigger!=="warmup"&&!S.waitingNext){
 html+=" · "+`<span class="${p.golden?"gold":""}">${p.resolution}×${p.resolution} pixels</span>`;
-html+=S.revealed?" · foto revelada!":` · cortando ${progressPct()}%`;}
+html+=S.waitingNext?"":S.revealed?" · foto revelada!":` · cortando ${progressPct()}%`;}
 sub.innerHTML=html;
 }else{
 title.className="font-display";
@@ -950,7 +950,7 @@ avatarCache.set(p.avatarUrl,proxied);}catch(e2){fallback=null;}}}
 const finalUrl=fallback||generatedAvatar(p.uniqueId);
 p.avatarDataUrl=finalUrl;
 source=await loadSource(finalUrl);}
-currentRef=p;S.current={...p};S.revealed=false;
+currentRef=p;S.current={...p};S.revealed=false;S.waitingNext=false;
 engine.source=source;
 const root={x:0,y:0,w:1,h:1,born:performance.now(),dx:0,dy:0};
 engine.cells=[root];
@@ -988,6 +988,18 @@ S.shelf=[{id:p.id,label:`@${p.uniqueId}`,thumb,golden:p.golden},
 if(p.trigger!=="test"){
 S.completedTotal+=1;store.set("faca_feitas",S.completedTotal);}
 renderShelf();}
+async function showInviteArt(){
+const scenes=warmupScenes();
+const scene=scenes[0];
+const warmup=makeParticipant("warmup",scene.label,scene.label,null,{
+dataUrl:scene.dataUrl});
+warmup.avatarDataUrl=scene.dataUrl;
+const source=await loadSource(scene.dataUrl);
+currentRef=warmup;S.current={...warmup};S.revealed=true;S.waitingNext=false;
+engine.source=source;engine.cells=[];engine.phase="idle";
+engine.golden=false;engine.particles=[];
+engine.revealCanvas=buildSharpCanvas(source);
+S.cuts=0;$("knife").style.opacity="0";renderBanner();}
 async function pumpQueue(){
 if(busy)return;busy=true;
 try{
@@ -1000,14 +1012,16 @@ await waitForReveal();
 finishParticipant(next,
 engine.revealCanvas?engine.revealCanvas.toDataURL():null);
 continue;}
-const scenes=warmupScenes();
-const scene=scenes[warmupIndex%scenes.length]||scenes[0];
-warmupIndex+=1;
-const warmup=makeParticipant("warmup",scene.label,scene.label,null,{
-dataUrl:scene.dataUrl});
-await startParticipant(warmup);
-await waitForReveal(()=>queueRef.length>0);
-if(queueRef.length>0)continue;
+/* Sem ninguém comentando: nada se mexe. A tela fica congelada na foto
+   nítida de quem comentou por último (antes do primeiro, arte de convite
+   parada) e a faca some, até alguém entrar na fila. */
+if(S.current&&S.current.trigger!=="warmup"){
+engine.phase="idle";engine.particles=[];
+$("knife").style.opacity="0";
+if(!S.waitingNext){S.waitingNext=true;S.revealed=true;renderBanner();}
+}else if(!S.current){
+await showInviteArt();}
+await new Promise((resolve)=>window.setTimeout(resolve,250));
 }catch(e){
 engine.phase="idle";
 await new Promise((resolve)=>window.setTimeout(resolve,800));}}
@@ -1163,7 +1177,7 @@ const rules=[
 ["userPlus","Seguiu → a faca corta mais fino, em 40×40, passa na frente dos comentários e a foto final aparece nítida"],
 ["gift","Mandou presente → fura a fila; quanto maior o presente, mais fino o corte (até 144×144 com faca dourada) e a foto final aparece nítida"],
 ["heart","Curtidas sobem no contador e enchem a tela de corações"],
-["scissors","Sem ninguém na fila, a faca corta desenhos de aquecimento até alguém comentar"]];
+["scissors","Sem ninguém comentando, a tela fica parada na foto de quem comentou por último — a faca só se mexe quando alguém comenta, segue ou manda presente"]];
 return `<ol class="steps">${steps.map((s)=>
 `<li><p class="st font-display">${esc(s[0])}</p><p class="sb">${esc(s[1])}</p></li>`).join("")}</ol>
 <div><h3 class="rulesTitle font-display">Como o povo participa</h3>
