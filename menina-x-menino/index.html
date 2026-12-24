@@ -165,6 +165,16 @@
   .startbtn{background:var(--gold);color:#14142e;font-family:"Luckiest Guy",cursive;font-size:20px;letter-spacing:.5px;
     border-radius:16px;padding:11px 30px;box-shadow:0 6px 0 #b98f00}
   .startbtn:active{transform:translateY(4px);box-shadow:0 2px 0 #b98f00}
+  .autoChip{margin:0 auto 10px;display:block;border-radius:999px;padding:6px 14px;font-weight:900;
+    font-size:13.5px;min-height:2rem;background:rgba(10,10,28,.78);color:#fff;border:2px solid transparent}
+  .autoChip.on{background:var(--gold);color:#14142e;border-color:#fff}
+  .overlayBtns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+  .stopbtn{background:rgba(10,10,28,.85);color:#fff;border:2px solid var(--accent);
+    font-family:"Luckiest Guy",cursive;font-size:20px;letter-spacing:.5px;
+    border-radius:16px;padding:9px 22px;box-shadow:0 6px 0 rgba(0,0,0,.45)}
+  .stopbtn:active{transform:translateY(4px);box-shadow:0 2px 0 rgba(0,0,0,.45)}
+  .toggle small{display:block;color:var(--dim);font-size:13px;font-weight:700;margin-top:2px}
+  .sheetBtns button.stopSheet{background:var(--accent);color:#fff}
   .keys{display:flex;gap:8px;justify-content:center;margin-bottom:9px;flex-wrap:wrap}
   .key{background:rgba(10,10,28,.78);border-radius:14px;padding:6px 13px;font-weight:900;font-size:14px}
   .key b{font-family:"Luckiest Guy",cursive;font-size:20px}
@@ -325,7 +335,11 @@
               <button type="button" class="timeChip" data-sec="300">5:00</button>
             </div>
           </div>
-          <button type="button" class="startbtn" id="btnStart">▶ COMEÇAR</button>
+          <button type="button" class="autoChip on" id="btnAutoRestart" aria-pressed="true">↺ Reiniciar sozinho: LIGADO</button>
+          <div class="overlayBtns">
+            <button type="button" class="startbtn" id="btnStart">▶ COMEÇAR</button>
+            <button type="button" class="stopbtn" id="btnStopLoop" hidden>■ PARAR</button>
+          </div>
         </div>
       </div>
     </section>
@@ -368,10 +382,13 @@
           </div>
           <p class="hint" style="margin-top:6px">Vale já nesta partida: o relógio passa a contar esse tempo, e as próximas rodadas continuam com ele. Durante a partida, é só tocar no relógio da arena pra ajustar.</p>
         </div>
+        <label class="toggle"><span>↺ Reiniciar sozinho<small>Quando o tempo acabar, a próxima rodada começa sozinha, até você parar.</small></span>
+          <input id="optReiniciar" type="checkbox" checked aria-label="Reiniciar sozinho quando o tempo acabar"></label>
         <label class="toggle"><span>Som do jogo</span>
           <input id="optSom" type="checkbox" checked aria-label="Som do jogo"></label>
         <div class="sheetBtns">
           <button id="btnNewRound" type="button"></button>
+          <button id="btnStopRound" type="button" class="stopSheet"></button>
         </div>
       </div>
 
@@ -442,6 +459,9 @@
   var score={girl:0,boy:0}, wins={girl:0,boy:0};
   var comments=0, gifts=0, comboSide=null, combo=0, bestCombo=0;
   var matchSeconds=60; /* tempo da partida, ajustável na tela inicial e nos ajustes */
+  var autoRestart=true; /* configuração: reiniciar sozinho quando o tempo acabar */
+  var loopActive=false; /* rodada começada no COMEÇAR: repete até tocar em PARAR */
+  var endBaseText="";
   var timeLeft=60, tickId=null, crowdId=null, restartId=null;
   var audioCtx=null, wakeLock=null, pollGeneration=0, lastHeartAt=0;
 
@@ -727,9 +747,11 @@
   }
 
   /* ---------- rodada ---------- */
-  function startRound(){
+  function startRound(manual){
     ensureAudio(); requestWakeLock();
-    clearTimeout(restartId);
+    if(manual) loopActive=true;
+    clearTimeout(restartId); restartId=null;
+    $("btnStopLoop").hidden=true;
     score={girl:0,boy:0}; comments=0; gifts=0; combo=0; comboSide=null; bestCombo=0;
     feed.innerHTML=""; comboPill.style.display="none";
     timeLeft=matchSeconds;
@@ -782,18 +804,38 @@
     updateBoard(null);
     $("overlayTitle").textContent=title;
     $("btnStart").textContent="↺ NOVA RODADA";
-    var continua=S.connState==="connected"||S.testMode;
-    $("overlayText").textContent=text+(continua?" Nova rodada em 6 segundos…":"");
+    endBaseText=text;
+    /* Reinicia sozinho: na live, no Teste e também na rodada começada
+       no COMEÇAR — até tocar em PARAR ou desligar a configuração. */
+    var continua=autoRestart&&(loopActive||S.connState==="connected"||S.testMode);
+    if(continua) scheduleRestart();
+    else { $("overlayText").textContent=text; $("btnStopLoop").hidden=true; }
     setTimeout(function(){ overlay.hidden=false; },900);
-    if(continua){
-      clearTimeout(restartId);
-      restartId=setTimeout(function(){
-        if(S.connState==="connected"||S.testMode) startRound();
-      },6000);
-    }
+  }
+  function scheduleRestart(){
+    clearTimeout(restartId);
+    $("overlayText").textContent=endBaseText+" Nova rodada em 6 segundos…";
+    $("btnStopLoop").hidden=false;
+    restartId=setTimeout(function(){
+      restartId=null;
+      if(autoRestart&&(loopActive||S.connState==="connected"||S.testMode)) startRound();
+      else cancelRestart();
+    },6000);
+  }
+  function cancelRestart(){
+    clearTimeout(restartId); restartId=null;
+    $("btnStopLoop").hidden=true;
+    if(state==="ended"&&endBaseText) $("overlayText").textContent=endBaseText;
+  }
+  function stopLoop(){
+    loopActive=false;
+    cancelRestart();
+    if(S.testMode) stopTest();
+    resetToReady();
   }
   function resetToReady(){
-    clearInterval(tickId); clearTimeout(restartId);
+    clearInterval(tickId); clearTimeout(restartId); restartId=null;
+    loopActive=false; $("btnStopLoop").hidden=true;
     state="ready"; score={girl:0,boy:0}; comments=0; gifts=0;
     combo=0; comboSide=null; bestCombo=0;
     feed.innerHTML=""; comboPill.style.display="none";
@@ -867,6 +909,7 @@
   function stopTest(){
     clearTimeout(crowdId);
     S.testMode=false;
+    if(!loopActive) cancelRestart();
     renderHeader(); renderControls();
   }
 
@@ -920,6 +963,7 @@
   function stopConnection(){
     pollGeneration+=1;
     S.viewers=null;
+    if(!loopActive) cancelRestart();
     setConn("off","");
   }
   /* AO VIVO só com confirmação fresca do /poll: se a confirmação
@@ -1022,6 +1066,7 @@
     if(which==="settings"){
       $("tiktok-user").value=S.username;
       $("optSom").checked=S.soundOn;
+      $("optReiniciar").checked=autoRestart;
     }else{
       var handle=S.username.replace(/^@+/,"")||"teu @";
       $("helpBody").innerHTML=
@@ -1055,6 +1100,24 @@
     S.soundOn=this.checked;
     if(S.soundOn) ensureAudio();
   });
+  /* ---------- configuração: reiniciar sozinho ---------- */
+  function renderAutoRestart(){
+    var chip=$("btnAutoRestart");
+    chip.classList.toggle("on",autoRestart);
+    chip.setAttribute("aria-pressed",autoRestart?"true":"false");
+    chip.textContent="↺ Reiniciar sozinho: "+(autoRestart?"LIGADO":"DESLIGADO");
+    $("optReiniciar").checked=autoRestart;
+  }
+  function setAutoRestart(v){
+    autoRestart=!!v;
+    renderAutoRestart();
+    if(!autoRestart) cancelRestart();
+    else if(state==="ended"&&(loopActive||S.connState==="connected"||S.testMode)&&!restartId)
+      scheduleRestart();
+  }
+  $("optReiniciar").addEventListener("change",function(){ setAutoRestart(this.checked); });
+  $("btnAutoRestart").addEventListener("click",function(){ setAutoRestart(!autoRestart); });
+  $("btnStopLoop").addEventListener("click",stopLoop);
   /* ---------- tempo da partida ajustável ---------- */
   function renderTimePickers(){
     document.querySelectorAll(".timeChip").forEach(function(chip){
@@ -1081,11 +1144,15 @@
   timerEl.addEventListener("click",function(){ openSheet("settings"); });
   $("btnNewRound").innerHTML=icon("rotateCcw",18)+"Nova rodada";
   $("btnNewRound").addEventListener("click",function(){
-    closeSheet(); startRound();
+    closeSheet(); startRound(true);
+  });
+  $("btnStopRound").innerHTML=icon("square",18)+"Parar partida";
+  $("btnStopRound").addEventListener("click",function(){
+    closeSheet(); stopLoop();
   });
 
   /* ---------- toques e teclas (teste/manual) ---------- */
-  $("btnStart").addEventListener("click",startRound);
+  $("btnStart").addEventListener("click",function(){ startRound(true); });
   sideGirl.addEventListener("click",function(){ userVote("girl","G"); });
   sideBoy.addEventListener("click",function(){ userVote("boy","B"); });
   document.querySelectorAll(".gift").forEach(function(btn){
@@ -1105,11 +1172,12 @@
     var k=ev.key.toLowerCase();
     if(k==="g"||k==="arrowleft") userVote("girl","G");
     else if(k==="b"||k==="arrowright") userVote("boy","B");
-    else if(k===" "||k==="enter"){ if(state!=="playing"){ ev.preventDefault(); startRound(); } }
+    else if(k===" "||k==="enter"){ if(state!=="playing"){ ev.preventDefault(); startRound(true); } }
   });
 
   timerEl.textContent=fmt(timeLeft);
   renderTimePickers();
+  renderAutoRestart();
   renderHeader();
   renderControls();
   updateBoard(null);
