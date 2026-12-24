@@ -1,6 +1,6 @@
 // Service worker da galeria Jogos Live: guarda as telas para abrir
 // rápido e funcionar como aplicativo instalado. A live precisa de internet.
-const CACHE = "jogos-live-v10";
+const CACHE = "jogos-live-v12";
 const ARQUIVOS = ["./", "./index.html", "./faca/", "./faca/index.html",
   "./impressora/", "./impressora/index.html", "./cubo/", "./cubo/index.html",
   "./corrida/", "./corrida/index.html",
@@ -15,12 +15,19 @@ self.addEventListener("activate", (e) => {
 });
 self.addEventListener("fetch", (e) => {
   if (e.request.method !== "GET") return;
-  // config.js sempre da rede, para a troca do endereço da ponte valer na hora.
-  if (e.request.url.includes("config.js")) return;
+  const url = new URL(e.request.url);
+  // NUNCA guardar nem reaproveitar resposta da ponte (outra origem:
+  // /health, /poll, /avatar) nem do config.js: status e endereço têm
+  // que vir sempre da rede, senão o selinho mostra "ponte ligada"
+  // com o notebook desligado, reaproveitando a resposta velha.
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.endsWith("/config.js")) return;
   e.respondWith(
     fetch(e.request).then((r) => {
-      const copia = r.clone();
-      caches.open(CACHE).then((c) => c.put(e.request, copia));
+      if (r.ok) {
+        const copia = r.clone();
+        caches.open(CACHE).then((c) => c.put(e.request, copia));
+      }
       return r;
     }).catch(() => caches.match(e.request))
   );
