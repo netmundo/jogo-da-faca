@@ -1,6 +1,6 @@
 // Service worker da galeria Jogos Live: guarda as telas para abrir
 // rápido e funcionar como aplicativo instalado. A live precisa de internet.
-const CACHE = "jogos-live-v13";
+const CACHE = "jogos-live-v14";
 const ARQUIVOS = ["./", "./index.html", "./faca/", "./faca/index.html",
   "./impressora/", "./impressora/index.html", "./cubo/", "./cubo/index.html",
   "./corrida/", "./corrida/index.html",
