@@ -61,17 +61,53 @@ footer b{color:var(--text)}
 (function(){
   var el=document.getElementById("ponteStatus"),tx=document.getElementById("ponteTexto");
   var ponte=(window.PONTE_URL||"").replace(/\/+$/,"");
-  if(!ponte){el.classList.add("erro");tx.textContent="Ponte sem endereço no config.js";return;}
-  var ctrl=("AbortController" in window)?new AbortController():null;
-  var t=setTimeout(function(){if(ctrl)ctrl.abort();},6000);
-  fetch(ponte+"/health",ctrl?{signal:ctrl.signal}:{}).then(function(r){return r.json();}).then(function(j){
-    clearTimeout(t);
-    if(j&&j.ok){el.classList.add("ok");tx.textContent="Ponte ligada ✓ pode abrir o jogo";}
-    else{el.classList.add("erro");tx.textContent="Ponte respondeu estranho — confere o notebook";}
-  }).catch(function(){
-    clearTimeout(t);el.classList.add("erro");
-    tx.textContent="Ponte desligada — roda ./ligar.sh no notebook";
+  var conferindo=false;
+  function mostra(classe,texto){
+    el.classList.remove("ok","erro");
+    if(classe)el.classList.add(classe);
+    tx.textContent=texto;
+  }
+  // Relê o config.js sem cache: se o endereço da ponte mudar com a
+  // galeria aberta, o selinho passa a conferir o endereço novo.
+  function leConfig(){
+    return fetch("config.js?ts="+Date.now(),{cache:"no-store"})
+      .then(function(r){return r.ok?r.text():"";})
+      .then(function(t){
+        var m=t.match(/PONTE_URL\s*=\s*"([^"]*)"/);
+        if(m)ponte=m[1].replace(/\/+$/,"");
+      }).catch(function(){});
+  }
+  function confere(){
+    if(conferindo)return;
+    conferindo=true;
+    leConfig().then(function(){
+      if(!ponte){mostra("erro","Ponte sem endereço no config.js");conferindo=false;return;}
+      var ctrl=("AbortController" in window)?new AbortController():null;
+      var t=setTimeout(function(){if(ctrl)ctrl.abort();},4000);
+      var opts={cache:"no-store"};
+      if(ctrl)opts.signal=ctrl.signal;
+      // Sem cache e com timeout curto: só mostra "ligada" se a ponte
+      // responder AGORA. Notebook desligado = "desligada".
+      fetch(ponte+"/health?ts="+Date.now(),opts)
+        .then(function(r){if(!r.ok)throw new Error("ponte");return r.json();})
+        .then(function(j){
+          clearTimeout(t);conferindo=false;
+          if(j&&j.ok)mostra("ok","Ponte ligada \u2713 pode abrir o jogo");
+          else mostra("erro","Ponte respondeu estranho \u2014 confere o notebook");
+        }).catch(function(){
+          clearTimeout(t);conferindo=false;
+          mostra("erro","Ponte desligada \u2014 roda ./ligar.sh no notebook");
+        });
+    });
+  }
+  mostra("","Conferindo a ponte\u2026");
+  confere();
+  setInterval(confere,10000);
+  document.addEventListener("visibilitychange",function(){
+    if(document.visibilityState==="visible")confere();
   });
+  window.addEventListener("pageshow",confere);
+  window.addEventListener("focus",confere);
   if("serviceWorker" in navigator&&location.protocol.startsWith("http"))
     navigator.serviceWorker.register("sw.js").catch(function(){});
 })();
