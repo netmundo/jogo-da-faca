@@ -563,8 +563,12 @@ const pill=$("pill");
 pill.className=connected?"live":S.testMode?"teste":"";pill.id="pill";
 const label=connected?`Ao vivo em @${S.username}`:
 S.connState==="waiting"?"Esperando a live começar…":
-S.connState==="resolving"||S.connState==="reconnecting"?"Procurando a live…":
-S.testMode?"Modo Teste":"Desconectado";
+S.connState==="bridge-off"?"Ponte desligada":
+S.connState==="error"?"Não conectou":
+S.connState==="reconnecting"?"Reconectando…":
+S.connState==="checking"?"Conferindo a ponte…":
+S.connState==="resolving"?"Procurando a live…":
+S.testMode?"Modo Teste":"Pronto pra conectar";
 pill.innerHTML=icon("radio",14)+esc(label);
 const v=$("hdrViewers");
 if(S.viewers!==null){v.hidden=false;v.innerHTML=icon("users",16)+" "+esc(S.viewers);}
@@ -578,7 +582,7 @@ else if(S.connState==="connected"||S.testMode)el.textContent="Esperando o primei
 else el.textContent="Conecta na live ou toca em Teste pra ver a corrida";
 const cd=$("connDetail");
 if(S.connDetail&&S.showControls){cd.hidden=false;
-cd.className=S.connState==="error"?"error":"";cd.id="connDetail";
+cd.className=(S.connState==="error"||S.connState==="bridge-off")?"error":"";cd.id="connDetail";
 cd.textContent=S.connDetail;}
 else cd.hidden=true;}
 function renderControls(){
@@ -586,7 +590,7 @@ const nav=$("controls"),show=$("btnShow");
 nav.className=S.showControls?"":"invisible";nav.id="controls";
 if(!S.showControls){show.hidden=false;show.innerHTML=icon("eye",20);renderStatus();return;}
 show.hidden=true;
-const active=["connected","waiting","resolving","reconnecting"].includes(S.connState);
+const active=["connected","waiting","checking","resolving","reconnecting"].includes(S.connState);
 nav.innerHTML=
 (active?`<button type="button" id="btnConnect" class="bigBtn font-display disconnect">${icon("square",18)}Desconectar</button>`
 :`<button type="button" id="btnConnect" class="bigBtn font-display">${icon("radio",18)}Conectar na live</button>`)+
@@ -629,6 +633,20 @@ S.connState=state;if(detail!==undefined)S.connDetail=detail;
 renderHeader();renderControls();}
 function stopConnection(){
 pollGeneration+=1;S.viewers=null;setConn("off","");void releaseWakeLock();}
+/* AO VIVO só com confirmação fresca do /poll: se a confirmação
+   parar (live acabou, ponte caiu, aba dormiu), o selo cai sozinho
+   em vez de ficar mostrando AO VIVO sem live de verdade. */
+let lastLivePollAt=0;
+window.setInterval(()=>{
+if(S.connState==="connected"&&Date.now()-lastLivePollAt>12000)
+setConn("reconnecting","Sem confirmação da live agora. Conferindo de novo…");},2000);
+async function ponteResponde(){
+try{
+const r=await fetch(`${PONTE}/health?ts=${Date.now()}`,
+{cache:"no-store",signal:AbortSignal.timeout(5000)});
+if(!r.ok)return false;
+const j=await r.json();return !!(j&&j.ok);
+}catch(e){return false;}}
 async function connect(){
 sound.unlock();
 const handle=S.username.replace(/^@+/,"").trim();
@@ -636,15 +654,20 @@ if(!handle){setConn("error","Escreve teu @ do TikTok nos ajustes primeiro.");
 openSheet("settings");return;}
 S.username=handle;persistSettings();renderHeader();
 pollGeneration+=1;
-if(!PONTE){setConn("error","Falta o endereço da ponte no arquivo config.js. O Teste já funciona sem ele.");return;}
-setConn("resolving",`Procurando a live de @${handle}…`);
-void requestWakeLock();
 const generation=pollGeneration;
+if(!PONTE){setConn("error","Falta o endereço da ponte no arquivo config.js. O Teste já funciona sem ele.");return;}
+setConn("checking","Conferindo a ponte do notebook…");
+if(!(await ponteResponde())){
+if(pollGeneration!==generation)return;
+setConn("bridge-off","A ponte do notebook está desligada (ou o endereço mudou). Roda ./ligar.sh no notebook, manda o endereço novo pro Ted e toca em Conectar de novo.");return;}
+if(pollGeneration!==generation)return;
+setConn("resolving",`Ponte ligada ✓. Procurando a live de @${handle}…`);
+void requestWakeLock();
 let failures=0,cursor=0,first=true,wasLive=false;
 while(pollGeneration===generation){
 try{
-const r=await fetch(`${PONTE}/poll?username=${encodeURIComponent(handle)}&since=${cursor}`,
-{signal:AbortSignal.timeout(20000)});
+const r=await fetch(`${PONTE}/poll?username=${encodeURIComponent(handle)}&since=${cursor}&ts=${Date.now()}`,
+{cache:"no-store",signal:AbortSignal.timeout(20000)});
 if(pollGeneration!==generation)return;
 if(!r.ok)throw new Error("ponte");
 const dados=await r.json();
@@ -652,7 +675,8 @@ if(pollGeneration!==generation)return;
 if(typeof dados.cursor==="number")cursor=dados.cursor;
 failures=0;
 if(dados.status==="live"){
-if(!wasLive){wasLive=true;
+lastLivePollAt=Date.now();
+if(!wasLive||S.connState!=="connected"){wasLive=true;
 setConn("connected",`Conectado na live de @${handle}. Comentou, entrou na corrida!`);}
 if(dados.viewers!==null&&dados.viewers!==undefined){
 S.viewers=dados.viewers;renderHeader();}
@@ -660,17 +684,23 @@ if(first){first=false;}
 else for(const event of dados.events||[])handleLiveEvent(event);
 await new Promise((res)=>window.setTimeout(res,1800));
 }else{
-wasLive=false;first=true;
-setConn("waiting",dados.message||
-`@${handle} ainda não está ao vivo. Entra na live que o jogo conecta sozinho quando ela aparecer.`);
+const saiuDoAr=wasLive;wasLive=false;first=true;
+setConn("waiting",saiuDoAr?
+"A live saiu do ar. O jogo fica esperando e conecta sozinho se ela voltar.":
+(dados.message||
+`Ponte ligada ✓, mas @${handle} ainda não está ao vivo. Entra na live que o jogo conecta sozinho quando ela aparecer.`));
 await new Promise((res)=>window.setTimeout(res,12000));}
 }catch(e){
 if(pollGeneration!==generation)return;
 failures+=1;
 if(failures>=3){
-setConn("error","A conexão com o jogo falhou ao buscar os eventos da live. Confere a internet e toca em Conectar de novo.");
+setConn("bridge-off",wasLive?
+"A ponte parou de responder e a conexão caiu. Confere se o notebook continua ligado, roda ./ligar.sh de novo, manda o endereço novo pro Ted e toca em Conectar.":
+"A ponte do notebook está desligada (ou o endereço mudou). Roda ./ligar.sh no notebook, manda o endereço novo pro Ted e toca em Conectar de novo.");
 return;}
-setConn("reconnecting","A conexão tropeçou — tentando de novo…");
+setConn(wasLive?"reconnecting":"resolving",wasLive?
+"A ponte parou de responder. Tentando reconectar…":
+"A ponte não respondeu agora. Tentando de novo… confere se o notebook continua ligado.");
 await new Promise((res)=>window.setTimeout(res,4000));}}}
 /* Modo Teste fiel ao Space */
 let testTimer=null,testPool=[],testEntered=0;
