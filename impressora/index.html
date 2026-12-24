@@ -605,12 +605,16 @@ store.set("impressora_som",S.soundEnabled?"1":"0");}
 function progressPct(){return Math.min(100,Math.round(S.progress*100));}
 function renderHeader(){
 const connected=S.connState==="connected";
-const connecting=["resolving","connecting","reconnecting"].includes(S.connState);
+const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
 const pill=$("pill");
 pill.className=connected?"live":S.testMode?"teste":"";
 pill.id="pill";
 const label=connected?"AO VIVO":S.testMode?"TESTE":
-S.connState==="waiting"?"ESPERANDO A LIVE":connecting?"CONECTANDO…":"DESCONECTADO";
+S.connState==="waiting"?"ESPERANDO A LIVE":
+S.connState==="bridge-off"?"PONTE DESLIGADA":
+S.connState==="error"?"NÃO CONECTOU":
+S.connState==="reconnecting"?"RECONECTANDO…":
+connecting?"CONECTANDO…":"PRONTO";
 pill.innerHTML=icon("radio",14)+esc(label);
 $("hdrUser").textContent="@"+S.username.replace(/^@+/,"");
 const v=$("hdrViewers");
@@ -673,7 +677,7 @@ function renderConn(){
 const el=$("connDetail");
 if(S.connDetail&&S.showControls){
 el.hidden=false;
-el.className=S.connState==="error"?"error":"";el.id="connDetail";
+el.className=(S.connState==="error"||S.connState==="bridge-off")?"error":"";el.id="connDetail";
 el.textContent=S.connDetail;
 }else el.hidden=true;}
 function renderControls(){
@@ -682,7 +686,7 @@ if(!S.showControls){nav.hidden=true;show.hidden=false;
 show.innerHTML=icon("eye",20);renderConn();return;}
 nav.hidden=false;show.hidden=true;
 const connected=S.connState==="connected";
-const connecting=["resolving","connecting","reconnecting"].includes(S.connState);
+const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
 const waiting=S.connState==="waiting";
 const connectBtn=connected||connecting||waiting?
 `<button type="button" id="btnConnect" class="bigBtn font-display disconnect">${icon("square",18)}Desconectar</button>`:
@@ -826,6 +830,13 @@ if(!S.testMode)wantWake=false;}
 /* Fora do Muse, quem entra na sala da live é a ponte: a página busca os
    eventos nela de tempos em tempos. Na tela, os estados e textos são os
    mesmos do jogo da Faca. */
+async function ponteResponde(){
+try{
+const r=await fetch(`${PONTE}/health?ts=${Date.now()}`,
+{cache:"no-store",signal:AbortSignal.timeout(5000)});
+if(!r.ok)return false;
+const j=await r.json();return !!(j&&j.ok);
+}catch(e){return false;}}
 async function connect(){
 sound.unlock();
 const handle=S.username.replace(/^@+/,"").trim();
@@ -834,17 +845,22 @@ setConn("error","Escreve teu @ do TikTok nos ajustes primeiro.");
 openSheet("settings");return;}
 S.username=handle;persistSettings();renderHeader();
 stopConnection();
+const generation=pollGeneration;
 if(!PONTE){
 setConn("error","Falta o endereço da ponte no arquivo config.js (passo a passo no README). O Teste já funciona sem ele.");
 return;}
-setConn("resolving",`Procurando a live de @${handle}…`);
+setConn("checking","Conferindo a ponte do notebook…");
+if(!(await ponteResponde())){
+if(pollGeneration!==generation)return;
+setConn("bridge-off","A ponte do notebook está desligada (ou o endereço mudou). Roda ./ligar.sh no notebook, manda o endereço novo pro Ted e toca em Conectar de novo.");return;}
+if(pollGeneration!==generation)return;
+setConn("resolving",`Ponte ligada ✓. Procurando a live de @${handle}…`);
 wantWake=true;void requestWakeLock();
-const generation=pollGeneration;
 let failures=0,cursor=0,first=true,wasLive=false;
 while(pollGeneration===generation){
 try{
 const r=await fetch(`${PONTE}/poll?username=${encodeURIComponent(handle)}&since=${cursor}`,
-{signal:AbortSignal.timeout(20000)});
+{cache:"no-store",signal:AbortSignal.timeout(20000)});
 if(pollGeneration!==generation)return;
 if(!r.ok)throw new Error("ponte");
 const dados=await r.json();
@@ -861,17 +877,23 @@ if(first){first=false;}
 else for(const event of dados.events||[])handleLiveEvent(event);
 await new Promise((res)=>window.setTimeout(res,1800));
 }else{
-wasLive=false;first=true;
-setConn("waiting",dados.message||
-`@${handle} ainda não está ao vivo. Entra na live que o jogo conecta sozinho quando ela aparecer.`);
+const saiuDoAr=wasLive;wasLive=false;first=true;
+setConn("waiting",saiuDoAr?
+"A live saiu do ar. O jogo fica esperando e conecta sozinho se ela voltar.":
+(dados.message||
+`Ponte ligada ✓, mas @${handle} ainda não está ao vivo. Entra na live que o jogo conecta sozinho quando ela aparecer.`));
 await new Promise((res)=>window.setTimeout(res,12000));}
 }catch(e){
 if(pollGeneration!==generation)return;
 failures+=1;
 if(failures>=3){
-setConn("error","A conexão com o jogo falhou ao buscar os eventos da live. Confere a internet e toca em Conectar de novo.");
+setConn("bridge-off",wasLive?
+"A ponte parou de responder e a conexão caiu. Confere se o notebook continua ligado, roda ./ligar.sh de novo, manda o endereço novo pro Ted e toca em Conectar.":
+"A ponte do notebook está desligada (ou o endereço mudou). Roda ./ligar.sh no notebook, manda o endereço novo pro Ted e toca em Conectar de novo.");
 return;}
-setConn("reconnecting","Falha ao buscar os eventos da live. Tentando de novo…");
+setConn(wasLive?"reconnecting":"resolving",wasLive?
+"A ponte parou de responder. Tentando reconectar…":
+"A ponte não respondeu agora. Tentando de novo… confere se o notebook continua ligado.");
 await new Promise((res)=>window.setTimeout(res,4000));}}}
 function stopTest(){
 if(testTimer)window.clearInterval(testTimer);
