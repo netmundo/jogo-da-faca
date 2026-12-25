@@ -632,7 +632,7 @@ const store={
 get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},
 set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 const S={
-username:store.get("faca_usuario","railson4m")||"railson4m",
+username:store.get("jogosLiveUsername","")||store.get("faca_usuario","railson4m")||"railson4m",
 speed:Math.min(10,Math.max(1,parseInt(store.get("faca_vel","5"),10)||5)),
 joinEnabled:store.get("faca_join","1")!=="0",
 chatEnabled:store.get("faca_chat","1")!=="0",
@@ -653,7 +653,7 @@ const engine={source:null,cells:[],phase:"idle",revealUntil:0,startedAt:0,
 durationMs:7000,totalSplits:0,splitsDone:0,plan:[],planIndex:0,
 leafIndex:new Map(),particles:[],golden:false,revealCanvas:null};
 function persistSettings(){
-store.set("faca_usuario",S.username);
+store.set("faca_usuario",S.username);{const _u=String(S.username||"").replace(/^@+/,"").replace(/\s/g,"");if(_u)store.set("jogosLiveUsername",_u);}
 store.set("faca_vel",S.speed);
 store.set("faca_join",S.joinEnabled?"1":"0");
 store.set("faca_chat",S.chatEnabled?"1":"0");
@@ -662,6 +662,12 @@ store.set("faca_som",S.soundEnabled?"1":"0");}
 function progressPct(){
 return S.current&&S.current.resolution>0?
 Math.min(100,Math.round((S.cuts/Math.max(1,S.current.resolution**2-1))*100)):0;}
+
+// @ da live compartilhado: mudou em outro jogo ou na galeria, vale aqui também.
+window.addEventListener("storage",(e)=>{
+if(e.key!=="jogosLiveUsername"||!e.newValue)return;
+S.username=e.newValue;renderHeader();
+const _inp=document.getElementById("tiktok-user");if(_inp)_inp.value=S.username;});
 function renderHeader(){
 const connected=S.connState==="connected";
 const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
