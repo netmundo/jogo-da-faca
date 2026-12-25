@@ -111,7 +111,7 @@ nav#controls.invisible{visibility:hidden}
 <canvas id="tela" aria-label="Pista de corrida com carrinhos com a foto de quem participa"></canvas>
 <div id="idleOverlay"><h1 class="font-display">🏁 CORRIDA DA LIVE</h1>
 <p class="s1">Comenta pra entrar na corrida com a tua foto no carrinho!</p>
-<p class="s2">🎁 Presente = TURBO · ➕ Seguir = empurrão</p></div>
+<p class="s2">💬 Comenta pra acelerar · ➕ Seguir = empurrão</p></div>
 <p id="leaderPill" hidden></p>
 <div id="countNum" class="font-display" hidden></div>
 <div id="toasts"></div>
@@ -332,9 +332,12 @@ r.comments+=1;boost(r,1.5,0);sound.pop();
 welcomed.add(String(event.uniqueId).toLowerCase());
 const r=ensureRacer(event.uniqueId,event.nickname,event.avatarUrl);
 r.gifts+=1;
-const coins=(event.coins==null?1:event.coins)*(event.repeatCount||1);
-boost(r,3.5+Math.min(13,Math.sqrt(coins)*1.3),1400+Math.min(3600,coins*12));
-pushToast(`🎁 ${r.name} mandou ${event.giftName||"presente"} — TURBO!`,"gift");
+/* Presente só é agradecido: mesmo empurrãozinho de um comentário,
+   sem turbo, sem chama e sem anunciar vantagem (nada de gatilho
+   pra pedir presente na tela). Se o carrinho não existe, o
+   ensureRacer acima já criou igual a entrada/comentário. */
+boost(r,1.5,0);sound.pop();
+pushToast(`🎁 ${r.name} mandou ${event.giftName||"presente"}!`,"info");
 }else if(kind==="follow"){
 if(!S.followEnabled)return;
 welcomed.add(String(event.uniqueId).toLowerCase());
@@ -380,7 +383,7 @@ const photo=r.hasRealPhoto&&r.avatarUrl?
 `<span class="ini" style="width:${size}px;height:${size}px;background:${r.color};border:4px solid ${r.color};font-size:${size*0.42}px">${esc((r.name[0]||"?").toUpperCase())}</span>`;
 return `<div class="podCol"><span class="medal">${medals[pos]}</span>${photo}
 <span class="pname">${esc(r.name)}</span>
-<span class="pstats">💬 ${r.comments} · 🎁 ${r.gifts}</span>
+<span class="pstats">💬 ${r.comments} comentários</span>
 <div class="block font-display" style="height:${heights[pos]}px;background:${blockColors[pos]}">${pos}º</div></div>`;}).join("");
 $("podium").hidden=false;
 confetti=Array.from({length:140},()=>({x:Math.random(),y:-Math.random()*0.6,
@@ -788,11 +791,11 @@ $("idleOverlay").hidden=false;$("leaderPill").hidden=true;
 camera=-30;zoom=140;renderStatus();}
 const HELP_HTML=`<div class="helpList">
 <p>👋 Entrou na live, já aparece: a foto da pessoa vai pro carrinho sem precisar comentar. Cada comentário empurra o carro pra frente.</p>
-<p>🎁 Presente = turbo com chama no escapamento. Presente maior, turbo maior!</p>
+<p>💬 Cada comentário empurra teu carro pra frente — comenta de novo pra acelerar mais!</p>
 <p>➕ Seguir dá um empurrão forte, 🔁 compartilhar também, e ❤️ curtida empurra um pouquinho.</p>
 <p>🏆 Os 3 primeiros a cruzar a chegada sobem no pódio com foto e medalha. Depois a corrida recomeça sozinha com todo mundo na pista.</p>
 <p>📡 Pra jogar na live: entra na tua live no TikTok primeiro, depois toca em Conectar na live. Se a live ainda não começou, o jogo fica esperando e conecta sozinho quando ela aparecer.</p>
-<p>▶️ O botão Teste simula a galera comentando e mandando presente, pra tu ver como fica sem estar ao vivo.</p>
+<p>▶️ O botão Teste simula a galera entrando, comentando e seguindo, pra tu ver como fica sem estar ao vivo.</p>
 <p>👁️ O olhinho esconde os botões pra pista ficar limpa na tela da live. Toca de novo pra eles voltarem.</p>
 <p class="soundNote">${""}O som sai pelo aparelho: deixa o microfone da live desligado e o som do jogo ligado, igual aos outros jogos.</p>
 </div>`;
