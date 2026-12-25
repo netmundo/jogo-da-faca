@@ -235,7 +235,7 @@ font-size:14px;line-height:1.625}
 autocorrect="off" maxlength="30"></div>
 <p class="hint">Só o @, sem senha e sem chave. Pode ser o teu @ (pra tua live) ou o @ de
 qualquer pessoa que esteja ao vivo numa live pública, pra testar: o jogo lê
-os comentários e presentes daquela live enquanto ela estiver no ar. Pra tua
+os comentários daquela live enquanto ela estiver no ar. Pra tua
 própria live, volta pro teu @.</p>
 </div>
 <div>
@@ -303,11 +303,11 @@ volume2:'<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 
 volumeX:'<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>'};
 function icon(name,size,extra){
 return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra||""}>${ICONS[name]}</svg>`;}
-/* Regras da impressora: comentário = preto e branco, follow = cor
-   desbotada, presente = colorida (e fura a fila). Presente grande
-   (>=100 moedas) deixa a impressora dourada. */
+/* Regras da impressora: entrada/comentário = preto e branco,
+   follow = cor desbotada. Presente entra igual a comentário
+   (preto e branco, sem furar a fila e sem impressora dourada). */
 function colorModeFor(trigger){
-if(trigger==="gift"||trigger==="upload"||trigger==="warmup")return "color";
+if(trigger==="upload"||trigger==="warmup")return "color";
 if(trigger==="follow")return "partial";
 return "bw";}
 function modeText(mode){
@@ -315,7 +315,7 @@ if(mode==="color")return "colorida";
 if(mode==="partial")return "cor desbotada";
 return "preto e branco";}
 function priorityFor(trigger,coins){
-if(trigger==="gift")return 100+Math.min(900,coins);
+/* Presente não fura a fila: mesma prioridade de entrada/comentário. */
 if(trigger==="follow")return 50;
 if(trigger==="manual"||trigger==="upload")return 60;
 return 10;}
@@ -557,7 +557,7 @@ if(!warmupCache)warmupCache=[
 {label:"Balão",dataUrl:sceneBalloon()},
 {label:"Foguete",dataUrl:sceneRocket()}];
 return warmupCache;}
-/* Impressora desenhada (dourada no presente grande) */
+/* Impressora desenhada */
 function printerSvg(golden){
 const body1=golden?"#ffe98a":"#4a2a7a",body2=golden?"#f5b921":"#2f1850",
 body3=golden?"#c07f0a":"#1c0b33",edge=golden?"#8a5a00":"#12081f",
@@ -598,8 +598,8 @@ current:null,queue:[],shelf:[],likes:0,viewers:null,progress:0,printed:false,wai
 const queueRef=[];let currentRef=null,busy=false;
 const cooldown=new Map(),avatarCache=new Map();
 /* Quem já foi reconhecido nesta sessão (entrou ou comentou):
-   entrada+comentário não duplicam na fila. Presente e follow
-   continuam valendo e sobem a foto. */
+   entrada+comentário não duplicam na fila. Presente entra igual a
+   comentário, sem vantagem; follow continua valendo. */
 const welcomed=new Set();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
 const sound=new SoundBox();
@@ -655,7 +655,7 @@ if(S.waitingNext)html="esperando o próximo comentário";
 else if(p.trigger==="warmup")html=esc(triggerText(p));
 else{
 html=esc(triggerText(p))+" · "+
-`<span class="${p.golden?"gold":""}">${modeText(p.colorMode)}${p.golden?" · impressora dourada!":""}</span>`;
+`<span>${modeText(p.colorMode)}</span>`;
 html+=S.printed?" · foto impressa!":` · imprimindo ${progressPct()}%`;}
 sub.innerHTML=html;
 }else{
@@ -673,14 +673,14 @@ const row=$("queueRow");
 let html=`<span id="queueLabel">FILA${S.queue.length>0?` (${S.queue.length})`:""}</span>`;
 if(S.queue.length===0){
 html+=`<span id="queueEmpty">${S.connState==="connected"||S.testMode?
-"ninguém esperando — comenta ou manda presente!":
+"ninguém esperando — entra ou comenta!":
 "conecta na live ou toca em Teste"}</span>`;
 }else{
 html+=S.queue.slice(0,10).map((p)=>{
 const img=p.avatarDataUrl||p.avatarUrl?
 `<img class="${p.colorMode}" src="${esc(p.avatarDataUrl||p.avatarUrl)}" alt="" onerror="this.remove()">`:
 `<span class="ini">${esc(p.uniqueId.slice(0,1).toUpperCase())}</span>`;
-return `<span class="chip${p.trigger==="gift"?" gift":""}">${img}@${esc(p.uniqueId)}${p.trigger==="gift"?icon("gift",13):""}</span>`;}).join("");}
+return `<span class="chip">${img}@${esc(p.uniqueId)}</span>`;}).join("");}
 row.innerHTML=html;}
 function renderShelf(){
 const row=$("shelfRow");
@@ -773,22 +773,10 @@ existing.golden=existing.golden||participant.golden;
 if(participant.avatarUrl)existing.avatarUrl=participant.avatarUrl;
 if(participant.avatarDataUrl)existing.avatarDataUrl=participant.avatarDataUrl;}
 syncQueue();return;}
-/* Presente de quem já está imprimindo: a foto vira colorida na hora */
+/* Presente de quem já está imprimindo: só agradece (toast), sem
+   duplicar e sem mudar a cor nem o visual. */
 if(currentRef&&currentRef.uniqueId.toLowerCase()===key&&
-participant.trigger==="gift"&&!S.waitingNext&&
-(engine.phase==="printing"||engine.phase==="reveal")){
-currentRef.trigger="gift";
-currentRef.colorMode="color";
-currentRef.giftName=participant.giftName;
-currentRef.coins=Math.max(currentRef.coins,participant.coins);
-currentRef.repeatCount=participant.repeatCount;
-currentRef.golden=currentRef.golden||participant.golden;
-if(engine.phase==="reveal")
-engine.revealUntil=Math.max(engine.revealUntil,performance.now()+1800);
-S.current={...currentRef};
-applyPaperMode();
-if(S.soundEnabled)sound.ding();
-return;}
+participant.trigger==="gift")return;
 queueRef.push(participant);syncQueue();void pumpQueue();}
 function makeParticipant(trigger,uniqueId,nickname,avatarUrl,extra){
 extra=extra||{};
@@ -800,7 +788,7 @@ avatarDataUrl:extra.dataUrl||null,trigger,giftName:extra.giftName,coins,
 repeatCount:extra.repeatCount||1,
 colorMode:colorModeFor(trigger),
 priority:priorityFor(trigger,coins),
-golden:trigger==="gift"&&coins>=100,
+golden:false,
 isTest:!!extra.isTest,
 enqueuedAt:Date.now()};}
 function handleLiveEvent(event){
@@ -831,7 +819,7 @@ welcomed.add(event.uniqueId.toLowerCase());
 enqueue(makeParticipant("gift",event.uniqueId,event.nickname,event.avatarUrl,{
 giftName:event.giftName||undefined,coins:event.coins||0,
 repeatCount:event.repeatCount||1}));
-pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"gift");
+pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"info");
 }else if(event.kind==="follow"){
 if(!S.followEnabled)return;
 welcomed.add(event.uniqueId.toLowerCase());
@@ -906,7 +894,7 @@ if(dados.status==="live"){
 lastLivePollAt=Date.now();
 if(!wasLive||S.connState!=="connected"){wasLive=true;
 setConn("connected",
-`Conectado na live de @${handle}. Entrou, comentou ou mandou presente, entra na fila!`);}
+`Conectado na live de @${handle}. Entrou ou comentou, já aparece!`);}
 if(dados.viewers!==null&&dados.viewers!==undefined){
 S.viewers=dados.viewers;renderHeader();}
 if(first){first=false;}
@@ -959,7 +947,7 @@ const gifts=[
 const gift=gifts[Math.floor(Math.random()*gifts.length)]||gifts[0];
 enqueue(makeParticipant("gift",name,name,null,{
 giftName:gift.giftName,coins:gift.coins,dataUrl,isTest:true}));
-pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"gift");
+pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"info");
 }else if(roll<0.36){
 enqueue(makeParticipant("follow",name,name,null,{dataUrl,isTest:true}));
 pushToast(`@${name} começou a seguir! (teste)`,"follow");
@@ -1120,7 +1108,7 @@ const steps=[
 const rules=[
 ["messageCircle","Entrou ou comentou → a foto sai impressa em preto e branco, nítida, descendo da impressora"],
 ["userPlus","Seguiu → a foto sai com a cor desbotada e passa na frente dos comentários"],
-["gift","Mandou presente → fura a fila e a foto sai colorida; se a pessoa já está imprimindo, a foto vira colorida na hora. Presente de 100 moedas ou mais deixa a impressora dourada"],
+["users","Chama a galera: quem entrar, comentar ou seguir aparece na tela, na ordem da fila"],
 ["heart","Curtidas sobem no contador e enchem a tela de corações"],
 ["printer","Sem ninguém participando, a impressora fica aquecendo com artes coloridas; depois do primeiro participante, a tela fica parada na última foto impressa"]];
 return `<ol class="steps">${steps.map((s)=>
