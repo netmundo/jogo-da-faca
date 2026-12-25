@@ -243,6 +243,9 @@ própria live, volta pro teu @.</p>
 <input id="speed" type="range" min="1" max="10" step="1">
 <p class="hint0">Com fila grande o jogo acelera sozinho pra ninguém esperar demais.</p>
 </div>
+<label class="toggle"><span><span class="tl">Entrada na live entra na fila</span>
+<span class="th">Quem entrar já tem a foto impressa em preto e branco, sem precisar comentar</span></span>
+<input id="optJoin" type="checkbox" aria-label="Entrada na live entra na fila"></label>
 <label class="toggle"><span><span class="tl">Comentário entra na fila</span>
 <span class="th">Quem comentar tem a foto impressa em preto e branco</span></span>
 <input id="optChat" type="checkbox" aria-label="Comentário entra na fila"></label>
@@ -320,6 +323,7 @@ function triggerText(p){
 switch(p.trigger){
 case "gift":return `mandou ${p.giftName||"presente"}${p.repeatCount>1?` ×${p.repeatCount}`:""}`;
 case "follow":return "começou a seguir";
+case "join":return "entrou na live";
 case "chat":return "comentou na live";
 case "upload":return "foto escolhida";
 case "warmup":return "aquecendo a impressora…";
@@ -584,6 +588,7 @@ set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 const S={
 username:store.get("impressora_usuario","railson4m")||"railson4m",
 speed:Math.min(10,Math.max(1,parseInt(store.get("impressora_vel","5"),10)||5)),
+joinEnabled:store.get("impressora_join","1")!=="0",
 chatEnabled:store.get("impressora_chat","1")!=="0",
 followEnabled:store.get("impressora_follow","1")!=="0",
 soundEnabled:store.get("impressora_som","1")!=="0",
@@ -592,6 +597,10 @@ connState:"off",connDetail:"",testMode:false,showControls:true,sheet:"none",
 current:null,queue:[],shelf:[],likes:0,viewers:null,progress:0,printed:false,waitingNext:false};
 const queueRef=[];let currentRef=null,busy=false;
 const cooldown=new Map(),avatarCache=new Map();
+/* Quem já foi reconhecido nesta sessão (entrou ou comentou):
+   entrada+comentário não duplicam na fila. Presente e follow
+   continuam valendo e sobem a foto. */
+const welcomed=new Set();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
 const sound=new SoundBox();
 const engine={phase:"idle",progress:0,startedAt:0,durationMs:6000,
@@ -599,6 +608,7 @@ revealUntil:0,golden:false,img:null};
 function persistSettings(){
 store.set("impressora_usuario",S.username);
 store.set("impressora_vel",S.speed);
+store.set("impressora_join",S.joinEnabled?"1":"0");
 store.set("impressora_chat",S.chatEnabled?"1":"0");
 store.set("impressora_follow",S.followEnabled?"1":"0");
 store.set("impressora_som",S.soundEnabled?"1":"0");}
@@ -790,23 +800,35 @@ enqueuedAt:Date.now()};}
 function handleLiveEvent(event){
 if(event.kind==="like"){
 S.likes+=event.likeCount||1;renderHeader();spawnHeart();return;}
-if(event.kind==="member"){
+if(event.kind==="member"||event.kind==="join"){
 if(event.memberCount){S.viewers=event.memberCount;renderHeader();}
+/* Entrou na live, já reconhece e entra na fila igual a um
+   comentário: não precisa comentar pra foto aparecer. */
+if(!event.uniqueId||!S.joinEnabled)return;
+const joinKey=event.uniqueId.toLowerCase();
+if(joinKey===S.username.replace(/^@+/,"").toLowerCase())return;
+if(welcomed.has(joinKey))return;
+welcomed.add(joinKey);cooldown.set(joinKey,Date.now());
+enqueue(makeParticipant("join",event.uniqueId,event.nickname,event.avatarUrl));
 return;}
 if(!event.uniqueId)return;
 if(event.kind==="chat"){
 if(!S.chatEnabled)return;
+if(welcomed.has(event.uniqueId.toLowerCase()))return;
 const last=cooldown.get(event.uniqueId.toLowerCase())||0;
 if(Date.now()-last<45000)return;
+welcomed.add(event.uniqueId.toLowerCase());
 cooldown.set(event.uniqueId.toLowerCase(),Date.now());
 enqueue(makeParticipant("chat",event.uniqueId,event.nickname,event.avatarUrl));
 }else if(event.kind==="gift"){
+welcomed.add(event.uniqueId.toLowerCase());
 enqueue(makeParticipant("gift",event.uniqueId,event.nickname,event.avatarUrl,{
 giftName:event.giftName||undefined,coins:event.coins||0,
 repeatCount:event.repeatCount||1}));
 pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"gift");
 }else if(event.kind==="follow"){
 if(!S.followEnabled)return;
+welcomed.add(event.uniqueId.toLowerCase());
 enqueue(makeParticipant("follow",event.uniqueId,event.nickname,event.avatarUrl));
 pushToast(`@${event.uniqueId} começou a seguir!`,"follow");
 }else if(event.kind==="share"){
@@ -878,7 +900,7 @@ if(dados.status==="live"){
 lastLivePollAt=Date.now();
 if(!wasLive||S.connState!=="connected"){wasLive=true;
 setConn("connected",
-`Conectado na live de @${handle}. Comentou ou mandou presente, entra na fila!`);}
+`Conectado na live de @${handle}. Entrou, comentou ou mandou presente, entra na fila!`);}
 if(dados.viewers!==null&&dados.viewers!==undefined){
 S.viewers=dados.viewers;renderHeader();}
 if(first){first=false;}
@@ -935,6 +957,9 @@ pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"gift");
 }else if(roll<0.36){
 enqueue(makeParticipant("follow",name,name,null,{dataUrl,isTest:true}));
 pushToast(`@${name} começou a seguir! (teste)`,"follow");
+}else if(roll<0.68){
+enqueue(makeParticipant("join",name,name,null,{dataUrl,isTest:true}));
+pushToast(`@${name} entrou na live! (teste)`,"info");
 }else{
 enqueue(makeParticipant("chat",name,name,null,{dataUrl,isTest:true}));}
 S.likes+=Math.floor(3+Math.random()*20);renderHeader();spawnHeart();};
@@ -1087,7 +1112,7 @@ const steps=[
 ["3. Volta pro jogo e conecta",`Com a live no ar, volta pra esta tela e toca em Conectar na live. O jogo acha a sala do @${handle} sozinho — sem senha. Se conectar antes de entrar ao vivo, ele fica esperando e conecta quando a live começar.`],
 ["4. Esconde os botões","Toca no olhinho pra sumir com os controles. Quem assiste vê só a impressora, a foto e a fila. Toca no olhinho de novo pra voltar."]];
 const rules=[
-["messageCircle","Comentou → a foto sai impressa em preto e branco, nítida, descendo da impressora"],
+["messageCircle","Entrou ou comentou → a foto sai impressa em preto e branco, nítida, descendo da impressora"],
 ["userPlus","Seguiu → a foto sai com a cor desbotada e passa na frente dos comentários"],
 ["gift","Mandou presente → fura a fila e a foto sai colorida; se a pessoa já está imprimindo, a foto vira colorida na hora. Presente de 100 moedas ou mais deixa a impressora dourada"],
 ["heart","Curtidas sobem no contador e enchem a tela de corações"],
@@ -1124,6 +1149,7 @@ function syncSettingsInputs(){
 $("tiktok-user").value=S.username;
 $("speed").value=S.speed;
 $("speedVal").textContent=S.speed+"/10";
+$("optJoin").checked=S.joinEnabled;
 $("optChat").checked=S.chatEnabled;
 $("optFollow").checked=S.followEnabled;
 $("optSom").checked=S.soundEnabled;}
@@ -1159,6 +1185,8 @@ $("tiktok-user").addEventListener("blur",persistSettings);
 $("speed").addEventListener("input",(e)=>{
 S.speed=Number(e.target.value);
 $("speedVal").textContent=S.speed+"/10";persistSettings();});
+$("optJoin").addEventListener("change",(e)=>{
+S.joinEnabled=e.target.checked;persistSettings();});
 $("optChat").addEventListener("change",(e)=>{
 S.chatEnabled=e.target.checked;persistSettings();});
 $("optFollow").addEventListener("change",(e)=>{
