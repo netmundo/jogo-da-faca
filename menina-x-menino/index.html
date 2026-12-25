@@ -154,7 +154,7 @@
   .comment .av img{width:100%;height:100%;object-fit:cover;display:block}
   .comment .who{color:#cfcfff;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:96px;flex:none}
   .comment .txt{font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .comment.g .txt{color:#ff9fd0}.comment.b .txt{color:#8fe0ff}
+  .comment.g .txt{color:#ff9fd0}.comment.b .txt{color:#8fe0ff}.comment.j .txt{color:#ffe9a8}
   @keyframes commentin{from{opacity:0;translate:-14px 0}}
   .overlay{position:absolute;inset:0;z-index:10;display:grid;place-items:center;overflow-y:auto;
     background:rgba(8,8,26,.45);text-align:center;padding:10px 16px}
@@ -382,6 +382,8 @@
           </div>
           <p class="hint" style="margin-top:6px">Vale já nesta partida: o relógio passa a contar esse tempo, e as próximas rodadas continuam com ele. Durante a partida, é só tocar no relógio da arena pra ajustar.</p>
         </div>
+        <label class="toggle"><span>👋 Entrada na live aparece no feed<small>Quem entrar já aparece com a foto, sem pontuar: só comentário G/B e presente dão ponto.</small></span>
+          <input id="optJoin" type="checkbox" checked aria-label="Entrada na live aparece no feed sem pontuar"></label>
         <label class="toggle"><span>↺ Reiniciar sozinho<small>Quando o tempo acabar, a próxima rodada começa sozinha, até você parar.</small></span>
           <input id="optReiniciar" type="checkbox" checked aria-label="Reiniciar sozinho quando o tempo acabar"></label>
         <label class="toggle"><span>Som do jogo</span>
@@ -459,7 +461,9 @@
   var score={girl:0,boy:0}, wins={girl:0,boy:0};
   var comments=0, gifts=0, comboSide=null, combo=0, bestCombo=0;
   var matchSeconds=60; /* tempo da partida, ajustável na tela inicial e nos ajustes */
-  var autoRestart=true; /* configuração: reiniciar sozinho quando o tempo acabar */
+  var autoRestart=true;
+  var joinEnabled=true; /* entrada na live aparece no feed, sem pontuar */
+  var welcomed={}; /* quem já foi reconhecido nesta sessão */ /* configuração: reiniciar sozinho quando o tempo acabar */
   var loopActive=false; /* rodada começada no COMEÇAR: repete até tocar em PARAR */
   var endBaseText="";
   var timeLeft=60, tickId=null, crowdId=null, restartId=null;
@@ -666,9 +670,9 @@
   }
   function addComment(who,text,side,avatarUrl){
     var div=document.createElement("div");
-    div.className="comment "+(side==="girl"?"g":"b");
+    div.className="comment "+(side==="girl"?"g":side==="boy"?"b":"j");
     var av=document.createElement("span"); av.className="av";
-    av.style.background=side==="girl"?"#ff5cab":"#2fb9f8";
+    av.style.background=side==="girl"?"#ff5cab":side==="boy"?"#2fb9f8":"#8a5cff";
     if(avatarUrl && PONTE){
       var img=document.createElement("img");
       img.alt="";
@@ -883,7 +887,9 @@
       var pGirl=0.5-Math.max(-0.22,Math.min(0.22,diff*0.012));
       var side=Math.random()<pGirl?"girl":"boy";
       var who=rand(names);
-      if(Math.random()<0.10){
+      if(Math.random()<0.12){
+        addComment(who,"entrou na live! 👋","join");
+      }else if(Math.random()<0.10){
         var g=rand(testGifts.filter(function(x){ return x.side===side; }));
         gifts++;
         addComment(who,g.name+" 🎁",side);
@@ -930,12 +936,22 @@
       }
       return;
     }
-    if(event.kind==="member"){
+    if(event.kind==="member"||event.kind==="join"){
       if(event.memberCount){ S.viewers=event.memberCount; renderHeader(); }
+      /* Entrou na live, já reconhece e aparece com a foto no feed,
+         igual a um comentário — mas SEM pontuar: só comentário
+         G/B e presente mexem no placar. */
+      if(!event.uniqueId||!joinEnabled) return;
+      var joinKey=String(event.uniqueId).toLowerCase();
+      if(joinKey===S.username.replace(/^@+/,"").toLowerCase()) return;
+      if(welcomed[joinKey]) return;
+      welcomed[joinKey]=true;
+      addComment(event.uniqueId,"entrou na live! 👋","join",event.avatarUrl);
       return;
     }
     if(!event.uniqueId) return;
     if(event.kind==="chat"){
+      welcomed[String(event.uniqueId).toLowerCase()]=true;
       var side=sideFromComment(event.comment||"");
       if(!side) return;
       if(state!=="playing") return;
@@ -943,6 +959,7 @@
       addComment(event.uniqueId,event.comment,side,event.avatarUrl);
       scorePoints(side,1,false);
     }else if(event.kind==="gift"){
+      welcomed[String(event.uniqueId).toLowerCase()]=true;
       var g=giftFromName(event.giftName||"");
       if(state!=="playing") return;
       if(g){
@@ -955,8 +972,10 @@
           Math.random()<.5?"girl":"boy",event.avatarUrl);
       }
     }else if(event.kind==="follow"){
+      welcomed[String(event.uniqueId).toLowerCase()]=true;
       addComment(event.uniqueId,"começou a seguir! ➕",Math.random()<.5?"girl":"boy",event.avatarUrl);
     }else if(event.kind==="share"){
+      welcomed[String(event.uniqueId).toLowerCase()]=true;
       addComment(event.uniqueId,"compartilhou a live! ↗",Math.random()<.5?"girl":"boy",event.avatarUrl);
     }
   }
@@ -1066,6 +1085,7 @@
     if(which==="settings"){
       $("tiktok-user").value=S.username;
       $("optSom").checked=S.soundOn;
+      $("optJoin").checked=joinEnabled;
       $("optReiniciar").checked=autoRestart;
     }else{
       var handle=S.username.replace(/^@+/,"")||"teu @";
@@ -1074,7 +1094,7 @@
         '<li><p class="st">1. Testa antes</p><p class="sb">Toca em Teste e vê a torcida de mentira comentando G e B e mandando presente. É assim que vai ficar na live.</p></li>'+
         '<li><p class="st">2. Entra ao vivo no TikTok</p><p class="sb">Abre o TikTok, toca no +, vai em LIVE e escolhe a opção de jogo no celular (Mobile gaming), que compartilha a tela. Coloca um título chamando o povo, tipo “Comenta G ou B: menina contra menino!”.</p></li>'+
         '<li><p class="st">3. Volta pro jogo e conecta</p><p class="sb">Com a live no ar, volta pra esta tela e toca em Conectar na live. O jogo acha a sala do @'+esc(handle)+' sozinho — sem senha. Se conectar antes de entrar ao vivo, ele fica esperando e conecta quando a live começar. A ponte do notebook precisa estar ligada (./ligar.sh).</p></li>'+
-        '<li><p class="st">4. Como o povo joga</p><p class="sb">Comenta <b>G</b> pra menina ou <b>B</b> pro menino: cada comentário vale 1 ponto. Rosa e TikTok valem +5; Rosquinha e Capivara valem +25. Quem tiver mais pontos quando o tempo acabar vence, e a próxima rodada começa sozinha.</p></li>'+
+        '<li><p class="st">4. Como o povo joga</p><p class="sb">Comenta <b>G</b> pra menina ou <b>B</b> pro menino: cada comentário vale 1 ponto. Rosa e TikTok valem +5; Rosquinha e Capivara valem +25. Quem entrar na live já aparece no feed com a foto, sem pontuar. Quem tiver mais pontos quando o tempo acabar vence, e a próxima rodada começa sozinha.</p></li>'+
         '</ol>'+
         '<p class="soundNote">'+icon("volume2",16)+'O som sai pelo celular e entra na live: menina com voz aguda, menino com voz grave.</p>';
     }
@@ -1099,6 +1119,9 @@
   $("optSom").addEventListener("change",function(){
     S.soundOn=this.checked;
     if(S.soundOn) ensureAudio();
+  });
+  $("optJoin").addEventListener("change",function(){
+    joinEnabled=this.checked;
   });
   /* ---------- configuração: reiniciar sozinho ---------- */
   function renderAutoRestart(){
