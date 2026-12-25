@@ -453,7 +453,7 @@
   }
 
   var S = {
-    username:"railson4m", soundOn:true,
+    username:(function(){try{return localStorage.getItem("jogosLiveUsername")||"railson4m";}catch(e){return "railson4m";}})(), soundOn:true,
     connState:"off", connDetail:"", testMode:false, showControls:true,
     likes:0, viewers:null
   };
@@ -574,6 +574,11 @@
   });
 
   /* ---------- topo, status e barra de botões ---------- */
+  // @ da live compartilhado: mudou em outro jogo ou na galeria, vale aqui também.
+  window.addEventListener("storage",function(e){
+    if(e.key!=="jogosLiveUsername"||!e.newValue)return;
+    S.username=e.newValue;renderHeader();
+    var _inp=document.getElementById("tiktok-user");if(_inp)_inp.value=S.username;});
   function renderHeader(){
     var connected=S.connState==="connected";
     var connecting=["checking","resolving","connecting","reconnecting"].indexOf(S.connState)>-1;
@@ -1007,7 +1012,7 @@
       setConn("error","Escreve teu @ do TikTok nos ajustes primeiro.");
       openSheet("settings"); return;
     }
-    S.username=handle; renderHeader();
+    S.username=handle; try{localStorage.setItem("jogosLiveUsername",handle);}catch(e){} renderHeader();
     stopConnection();
     var generation=pollGeneration;
     setConn("checking","Conferindo a ponte do notebook…");
@@ -1108,6 +1113,7 @@
   $("btnSaveUser").addEventListener("click",function(){
     var v=$("tiktok-user").value.replace(/^@+/,"").replace(/\s/g,"").trim();
     if(v) S.username=v;
+    try{localStorage.setItem("jogosLiveUsername",S.username);}catch(e){}
     $("tiktok-user").value=S.username;
     renderHeader();
     closeSheet();
