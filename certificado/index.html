@@ -67,11 +67,9 @@ font-size:clamp(1.4rem,7vw,2.2rem)}
 #bannerTitle .at{color:var(--cyan)}
 #bannerSub{font-size:14px;line-height:20px;font-weight:600;color:var(--dim);
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#bannerSub .gold{color:var(--gold)}
 #progressWrap{margin:8px auto 0;height:8px;width:100%;max-width:28rem;overflow:hidden;
 border-radius:999px;background:var(--surface)}
 #progressBar{height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .2s}
-#progressBar.gold{background:var(--gold)}
 /* Palco: mesa de madeira, máquina de trilhos e o certificado saindo dela */
 #stageFill{position:relative;flex:1;min-height:0;padding:0 12px}
 #stage{position:relative;height:100%;overflow:hidden;border-radius:24px;
@@ -80,7 +78,6 @@ repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 2px,transparent 2px 64px),
 repeating-linear-gradient(93deg,rgba(255,220,170,.05) 0 3px,transparent 3px 26px),
 linear-gradient(180deg,#b5722f 0%,#9c5c22 45%,#7c4517 100%);
 box-shadow:0 0 60px rgba(254,44,85,.18),0 0 0 2px var(--border)}
-#stage.golden{box-shadow:0 0 60px rgba(255,197,49,.4),0 0 0 3px var(--gold)}
 #stage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16%;
 background:linear-gradient(180deg,transparent,rgba(10,4,2,.55));pointer-events:none}
 .rod{position:absolute;top:3%;bottom:9%;width:12px;border-radius:6px;z-index:6;
@@ -109,11 +106,6 @@ grid-template-rows:1fr 1fr;gap:3.2% 3.8%}
 .slot{position:relative;min-height:0;min-width:0}
 /* Onde ainda não imprimiu é só papel limpo, branco: sem rascunho,
    sem moldura fantasma do próximo certificado. */
-/* Presente maior que uma rosa: um certificado só, grande, bem no meio */
-#bigSlot{position:absolute;inset:3.8%;z-index:2}
-.slot.big .slotPhotoZone{width:min(82%,46dvh)}
-.slot.big .slotHearts{width:15%;bottom:19%}
-.slot.big .slotFrame{border-width:3.5px}
 .slotCard{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;
 clip-path:inset(0 0 calc((1 - var(--reveal,0))*100%) 0);
 container-type:inline-size;color:var(--ink)}
@@ -122,7 +114,6 @@ container-type:inline-size;color:var(--ink)}
 padding:4% 4% 3%;display:flex;flex-direction:column;align-items:center;
 background:radial-gradient(90% 70% at 50% 38%,rgba(255,214,150,.35),transparent 70%)}
 .slot.follow .slotFrame{border-color:#0e7c74;box-shadow:inset 0 0 0 2px #7fd8cf}
-.slot.gift .slotFrame{border-color:#8a5a00;box-shadow:inset 0 0 0 2.5px var(--gold)}
 .slotPhotoZone{position:relative;width:min(74%,20dvh);aspect-ratio:1;margin-top:2%}
 .slotPhoto{position:absolute;inset:9%;width:82%;height:82%;object-fit:cover;
 border-radius:50%;background:#ddd;display:block;box-shadow:0 3px 10px rgba(0,0,0,.3)}
@@ -144,7 +135,6 @@ background:rgba(255,240,235,.78);display:none}
 .slotStamp.stampAnim{animation:stamp-in .45s ease-out both}
 .slotStamp.follow{border-color:#0e7c74;color:#0e7c74;
 background:rgba(230,255,250,.85);font-size:6.8cqi}
-.slotStamp.golden{border-color:#8a5a00;color:#8a5a00;background:rgba(255,244,200,.92)}
 .slotHug{flex-shrink:0;text-align:center;font-size:6.3cqi;font-weight:700;
 color:var(--red);line-height:1.15;padding-top:2%;
 overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -171,7 +161,6 @@ flex-direction:column;align-items:center;gap:6px;padding:0 12px;pointer-events:n
 .toast{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 border-radius:999px;padding:6px 16px;font-size:14px;line-height:20px;font-weight:900;
 box-shadow:0 10px 15px rgba(0,0,0,.3);background:#fff;color:#000}
-.toast.gift{background:var(--gold)}
 .toast.follow{background:var(--cyan)}
 #queueShelf{display:none}
 #queueRow{display:flex;min-height:44px;align-items:center;gap:8px;overflow-x:auto;
@@ -183,7 +172,6 @@ letter-spacing:.025em;color:var(--dim)}
 .chip{display:inline-flex;flex-shrink:0;align-items:center;gap:6px;border-radius:999px;
 padding:4px 10px 4px 4px;font-size:12px;line-height:16px;font-weight:700;
 background:var(--surface);color:var(--text);white-space:nowrap}
-.chip.gift{background:var(--gold);color:#000}
 .chip img{width:24px;height:24px;border-radius:999px;object-fit:cover}
 .chip .ini{display:flex;width:24px;height:24px;align-items:center;justify-content:center;
 border-radius:999px;background:var(--surface-alt);font-size:10px}
@@ -191,7 +179,6 @@ border-radius:999px;background:var(--surface-alt);font-size:10px}
 scrollbar-width:none}
 #shelfRow img{width:36px;height:44px;flex-shrink:0;border-radius:4px;object-fit:cover;
 background:var(--cream);box-shadow:0 0 0 1px var(--border)}
-#shelfRow img.golden{box-shadow:0 0 0 2px var(--gold)}
 #shelfCount{flex-shrink:0;font-size:12px;line-height:16px;font-weight:600;color:var(--dim)}
 #connDetail{margin:0 12px 4px;border-radius:16px;padding:8px 12px;font-size:14px;
 line-height:20px;font-weight:600;background:var(--surface);color:var(--dim)}
@@ -289,7 +276,7 @@ font-size:14px;line-height:1.625}
 <div class="rod right" aria-hidden="true"></div>
 <div id="topBar" aria-hidden="true"></div>
 <div id="paperWrap">
-<div id="sheetPaper"><div id="certGrid"></div><div id="bigSlot" class="slot big" hidden></div></div>
+<div id="sheetPaper"><div id="certGrid"></div></div>
 <div id="curl" aria-hidden="true"><div id="roll"></div></div>
 </div>
 <div id="gantry" aria-hidden="true"><div id="carriage"><span class="led"></span></div></div>
@@ -314,7 +301,7 @@ font-size:14px;line-height:1.625}
 autocorrect="off" maxlength="30"></div>
 <p class="hint">Só o @, sem senha e sem chave. Pode ser o teu @ (pra tua live) ou o @ de
 qualquer pessoa que esteja ao vivo numa live pública, pra testar: o jogo lê
-os comentários e presentes daquela live enquanto ela estiver no ar. Pra tua
+os comentários e as entradas daquela live enquanto ela estiver no ar. Pra tua
 própria live, volta pro teu @.</p>
 </div>
 <div>
@@ -374,7 +361,6 @@ const ICONS={
 radio:'<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',
 users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
 heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
-gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
 play:'<polygon points="6 3 20 12 6 21 6 3"/>',
 square:'<rect width="18" height="18" x="3" y="3" rx="2"/>',
 settings2:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
@@ -392,21 +378,17 @@ volume2:'<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 
 volumeX:'<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>'};
 function icon(name,size,extra){
 return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra||""}>${ICONS[name]}</svg>`;}
-/* Regras do certificado: entrada na live ou comentário = normal
-   (uma vez por pessoa na sessão, sem duplicar), follow = com destaque
-   (carimbo de seguidor, passa na frente dos comentários), presente =
-   VIP e fura a fila. Presente grande (>=100 moedas) doura a máquina. */
+/* Regras do certificado: entrada na live, comentário ou presente =
+   normal, na ordem normal da fila (uma vez por pessoa na sessão, sem
+   duplicar e sem vantagem nenhuma), follow = com destaque (carimbo de
+   seguidor, passa na frente dos comentários). */
 function certKindFor(trigger){
-if(trigger==="gift"||trigger==="upload")return "gift";
 if(trigger==="follow")return "follow";
 return "normal";}
-function kindText(kind,big){
-if(big)return "certificado VIP grande";
-if(kind==="gift")return "certificado VIP";
+function kindText(kind){
 if(kind==="follow")return "certificado com destaque";
 return "certificado";}
-function priorityFor(trigger,coins){
-if(trigger==="gift")return 100+Math.min(900,coins);
+function priorityFor(trigger){
 if(trigger==="follow")return 50;
 if(trigger==="manual"||trigger==="upload")return 60;
 return 10;}
@@ -587,7 +569,7 @@ ctx.fillText(initial,size/2,size/2+size*0.02);
 return canvas.toDataURL("image/png");}
 /* Enfeites do certificado, no estilo da referência: lanternas chinesas
    vermelhas no canto, flores vermelhas/verdes em volta da foto e
-   coraçõezinhos. Destaque e VIP ganham mais flores. */
+   coraçõezinhos. Destaque de seguidor ganha mais flores. */
 function lanternSvg(x,y,s){
 return `<g transform="translate(${x} ${y}) scale(${s})">
 <line x1="0" y1="-16" x2="0" y2="-8" stroke="#8a5a00" stroke-width="2"/>
@@ -605,15 +587,14 @@ const a=i*Math.PI/3;
 petals+=`<ellipse cx="${(Math.cos(a)*9).toFixed(1)}" cy="${(Math.sin(a)*9).toFixed(1)}" rx="8" ry="5.5" fill="${petal}" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${(Math.cos(a)*9).toFixed(1)} ${(Math.sin(a)*9).toFixed(1)})"/>`;}
 return `<g transform="translate(${x} ${y}) scale(${s})">${petals}<circle r="4.6" fill="${center}"/></g>`;}
 function decoSvg(kind){
-const big=kind!=="normal";
+const destaque=kind!=="normal";
 const flowers=
 flowerSvg(168,26,1.15,"#e5383b","#ffd166")+
 flowerSvg(188,62,0.8,"#2a9d3f","#ffe66d")+
 flowerSvg(182,116,1.05,"#e5383b","#ffd166")+
 flowerSvg(24,128,0.75,"#2a9d3f","#ffe66d")+
 flowerSvg(14,86,0.65,"#f4a7b9","#c8102e")+
-(big?flowerSvg(150,150,0.9,"#f4a7b9","#c8102e")+flowerSvg(196,152,0.7,"#e5383b","#ffd166"):"")+
-(kind==="gift"?flowerSvg(38,158,0.85,"#e5383b","#ffd166"):"");
+(destaque?flowerSvg(150,150,0.9,"#f4a7b9","#c8102e")+flowerSvg(196,152,0.7,"#e5383b","#ffd166"):"");
 return `<svg class="deco" style="inset:0;width:100%;height:100%" viewBox="0 0 200 200" aria-hidden="true">
 <path d="M6 60 Q26 40 44 52 M150 168 Q172 150 192 160" fill="none" stroke="#d9c49a" stroke-width="2.4" stroke-linecap="round"/>
 ${lanternSvg(34,30,1.05)}${lanternSvg(62,20,0.8)}
@@ -653,14 +634,14 @@ connState:"off",connDetail:"",testMode:false,showControls:true,sheet:"none",
 current:null,shelf:[],likes:0,viewers:null,progress:0,printed:false,waitingNext:false};
 const queueRef=[];let currentRef=null,busy=false;
 const cooldown=new Map(),avatarCache=new Map();
-/* Quem já ganhou o certificado normal nesta sessão (entrou ou
-   comentou): não imprime de novo só porque comentou depois de entrar.
-   Presente e follow continuam valendo e sobem o certificado. */
+/* Quem já ganhou o certificado normal nesta sessão (entrou, comentou
+   ou mandou presente): não imprime de novo — presente não dá vantagem
+   nem segunda impressão. Follow continua subindo o certificado. */
 const welcomed=new Set();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
 const sound=new SoundBox();
 const engine={phase:"idle",progress:0,startedAt:0,durationMs:6000,
-revealUntil:0,golden:false,img:null,stampShown:false};
+revealUntil:0,img:null,stampShown:false};
 function persistSettings(){
 store.set("certificado_usuario",S.username);{const _u=String(S.username||"").replace(/^@+/,"").replace(/\s/g,"");if(_u)store.set("jogosLiveUsername",_u);}
 store.set("certificado_vel",S.speed);
@@ -712,8 +693,7 @@ let html;
 if(S.waitingNext)html="esperando a próxima pessoa entrar";
 else if(p.trigger==="warmup")html=esc(triggerText(p));
 else{
-html=esc(triggerText(p))+" · "+
-`<span class="${p.golden?"gold":""}">${kindText(p.kind,p.big)}${p.golden?" · máquina dourada!":""}</span>`;
+html=esc(triggerText(p))+" · "+esc(kindText(p.kind));
 html+=S.printed?" · pronto!":` · imprimindo ${progressPct()}%`;}
 sub.innerHTML=html;
 }else{
@@ -721,10 +701,9 @@ title.className="font-display";
 title.innerHTML='<span class="at">Preparando a máquina…</span>';
 sub.innerHTML="";}
 const bar=$("progressBar");
-bar.className=p&&p.golden?"gold":"";bar.id="progressBar";
 bar.style.width=(S.printed?100:progressPct())+"%";
 const stage=$("stage");
-stage.className=(p&&p.golden?"golden":"")+(engine.phase==="printing"?" printing":"");
+stage.className=(engine.phase==="printing"?"printing":"");
 stage.id="stage";}
 function renderShelf(){const row=$("shelfRow");row.hidden=true;row.innerHTML="";}
 function renderConn(){
@@ -799,12 +778,9 @@ const slot=document.createElement("div");
 slot.className="slot";slot.style.setProperty("--reveal","0");
 slot.innerHTML=slotInner();
 slot.querySelector(".slotHearts").innerHTML=HEARTS_DECO;
-grid.appendChild(slot);slots.push(slot);}
-const big=$("bigSlot");
-big.innerHTML=slotInner();
-big.querySelector(".slotHearts").innerHTML=HEARTS_DECO;}
+grid.appendChild(slot);slots.push(slot);}}
 function fillSlot(slot,p,url,stampShown){
-slot.className="slot filled"+(slot.id==="bigSlot"?" big":"")+(p.kind!=="normal"?" "+p.kind:"")+
+slot.className="slot filled"+(p.kind!=="normal"?" "+p.kind:"")+
 (slot===currentSlotEl&&engine.phase==="printing"?" printing":"");
 const img=slot.querySelector(".slotPhoto");
 img.src=url;
@@ -815,10 +791,9 @@ const nome=p.trigger==="warmup"?p.uniqueId:(p.nickname||p.uniqueId);
 slot.querySelector(".slotName").textContent=nome;
 slot.querySelector(".slotHug").textContent=`Big hug and thanks, ${nome}`;
 const stamp=slot.querySelector(".slotStamp");
-if(p.kind!=="normal"&&stampShown){
-stamp.textContent=p.kind==="gift"?"VIP":"SEGUIDOR";
-stamp.className="slotStamp font-display show"+
-(p.kind==="follow"?" follow":p.golden?" golden":"")+" stampAnim";
+if(p.kind==="follow"&&stampShown){
+stamp.textContent="SEGUIDOR";
+stamp.className="slotStamp font-display show follow stampAnim";
 }else{stamp.textContent="";stamp.className="slotStamp font-display";}}
 function clearSlots(){
 for(const slot of slots){
@@ -828,19 +803,6 @@ function feedSheet(){
 const sheet=$("sheetPaper");
 sheet.classList.remove("feeding");void sheet.offsetWidth;
 sheet.classList.add("feeding");}
-/* Presente grande toma a folha inteira: some a grade dos pequenos e
-   fica só a foto grande, bem no meio do papel. */
-function showBigSlot(){
-clearSlots();
-$("certGrid").hidden=true;
-const big=$("bigSlot");big.hidden=false;
-big.style.setProperty("--reveal",String(engine.progress));
-currentSlotEl=big;nextSlot=slots.length;}
-function hideBigSlot(){
-const big=$("bigSlot");big.hidden=true;big.className="slot big";
-big.style.setProperty("--reveal","0");
-big.querySelector(".slotPhoto").removeAttribute("src");
-$("certGrid").hidden=false;}
 function applyCert(){
 const p=currentRef;if(!p)return;
 if(currentSlotEl)fillSlot(currentSlotEl,p,p.avatarDataUrl,engine.stampShown);
@@ -854,28 +816,24 @@ existing.priority=participant.priority;
 existing.trigger=participant.trigger;
 existing.kind=participant.kind;
 existing.giftName=participant.giftName;
-existing.coins=Math.max(existing.coins,participant.coins);
 existing.repeatCount=participant.repeatCount;
-existing.golden=existing.golden||participant.golden;
-existing.big=existing.big||participant.big;
 if(participant.avatarUrl)existing.avatarUrl=participant.avatarUrl;
 if(participant.avatarDataUrl)existing.avatarDataUrl=participant.avatarDataUrl;}
 syncQueue();return;}
-/* Presente (ou follow, se ainda é normal) de quem já está imprimindo:
-   o certificado sobe na hora, sem imprimir a pessoa duas vezes */
+/* Presente de quem já está imprimindo: só mantém, sem duplicar nem
+   mudar o certificado (o agradecimento sai no toast). */
+if(participant.trigger==="gift"&&currentRef&&
+currentRef.uniqueId.toLowerCase()===key)return;
+/* Follow de quem já está imprimindo (se ainda é normal): o certificado
+   sobe na hora, sem imprimir a pessoa duas vezes */
 if(currentRef&&currentRef.uniqueId.toLowerCase()===key&&
-(participant.trigger==="gift"||
-(participant.trigger==="follow"&&currentRef.kind==="normal"))&&
+participant.trigger==="follow"&&currentRef.kind==="normal"&&
 !S.waitingNext&&
 (engine.phase==="printing"||engine.phase==="reveal")){
 currentRef.trigger=participant.trigger;
 currentRef.kind=participant.kind;
 currentRef.giftName=participant.giftName;
-currentRef.coins=Math.max(currentRef.coins,participant.coins);
 currentRef.repeatCount=participant.repeatCount;
-currentRef.golden=currentRef.golden||participant.golden;
-if(participant.big&&!currentRef.big){
-currentRef.big=true;showBigSlot();}
 if(engine.phase==="reveal"){
 engine.revealUntil=Math.max(engine.revealUntil,performance.now()+1800);
 engine.stampShown=true;}
@@ -886,16 +844,13 @@ return;}
 queueRef.push(participant);syncQueue();void pumpQueue();}
 function makeParticipant(trigger,uniqueId,nickname,avatarUrl,extra){
 extra=extra||{};
-const coins=(extra.coins||0)*(extra.repeatCount||1);
 return {
 id:`${uniqueId}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
 uniqueId,nickname:nickname||uniqueId,avatarUrl,
-avatarDataUrl:extra.dataUrl||null,trigger,giftName:extra.giftName,coins,
+avatarDataUrl:extra.dataUrl||null,trigger,giftName:extra.giftName,
 repeatCount:extra.repeatCount||1,
 kind:certKindFor(trigger),
-big:trigger==="gift"&&coins>1,
-priority:priorityFor(trigger,coins),
-golden:trigger==="gift"&&coins>=100,
+priority:priorityFor(trigger),
 isTest:!!extra.isTest,
 enqueuedAt:Date.now()};}
 function handleLiveEvent(event){
@@ -924,11 +879,15 @@ welcomed.add(key);
 cooldown.set(key,Date.now());
 enqueue(makeParticipant("chat",event.uniqueId,event.nickname,event.avatarUrl));
 }else if(event.kind==="gift"){
+/* Presente imprime o certificado normal, na ordem normal, igual
+   entrada/comentário — e só uma vez por pessoa na sessão: quem já
+   está na fila, imprimindo ou já saiu no papel só recebe o obrigado. */
+if(!welcomed.has(key)){
 welcomed.add(key);
 enqueue(makeParticipant("gift",event.uniqueId,event.nickname,event.avatarUrl,{
-giftName:event.giftName||undefined,coins:event.coins||0,
-repeatCount:event.repeatCount||1}));
-pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"gift");
+giftName:event.giftName||undefined,
+repeatCount:event.repeatCount||1}));}
+pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}, obrigado!`,"info");
 }else if(event.kind==="follow"){
 if(!S.followEnabled)return;
 welcomed.add(key);
@@ -1003,7 +962,7 @@ if(dados.status==="live"){
 lastLivePollAt=Date.now();
 if(!wasLive||S.connState!=="connected"){wasLive=true;
 setConn("connected",
-`Conectado na live de @${handle}. Entrou, comentou ou mandou presente, ganha certificado!`);}
+`Conectado na live de @${handle}. Entrou ou comentou, já ganha certificado!`);}
 if(dados.viewers!==null&&dados.viewers!==undefined){
 S.viewers=dados.viewers;renderHeader();}
 if(first){first=false;}
@@ -1047,16 +1006,11 @@ i+=1+Math.floor(Math.random()*3);
 const roll=Math.random();
 const dataUrl=generatedAvatar(name);
 if(roll<0.22){
-const gifts=[
-{giftName:"Rosa",coins:1},
-{giftName:"Coração de Dedo",coins:5},
-{giftName:"Rosquinha",coins:30},
-{giftName:"Coração de Mão",coins:100},
-{giftName:"Galáxia",coins:1000}];
-const gift=gifts[Math.floor(Math.random()*gifts.length)]||gifts[0];
+const gifts=["Rosa","Coração de Dedo","Rosquinha","Coração de Mão","Galáxia"];
+const giftName=gifts[Math.floor(Math.random()*gifts.length)]||gifts[0];
 enqueue(makeParticipant("gift",name,name,null,{
-giftName:gift.giftName,coins:gift.coins,dataUrl,isTest:true}));
-pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"gift");
+giftName,dataUrl,isTest:true}));
+pushToast(`@${name} mandou ${giftName}, obrigado! (teste)`,"info");
 }else if(roll<0.36){
 enqueue(makeParticipant("follow",name,name,null,{dataUrl,isTest:true}));
 pushToast(`@${name} começou a seguir! (teste)`,"follow");
@@ -1093,13 +1047,9 @@ return {url:generated,img:await loadImage(generated)};}
 async function startParticipant(p){
 const photo=await resolvePhoto(p);
 p.avatarDataUrl=photo.url;
-if(p.big){
-hideBigSlot();feedSheet();engine.progress=0;showBigSlot();
-}else{
-hideBigSlot();
 if(nextSlot>=slots.length){
 clearSlots();nextSlot=0;feedSheet();}
-currentSlotEl=slots[nextSlot];nextSlot+=1;}
+currentSlotEl=slots[nextSlot];nextSlot+=1;
 currentRef=p;S.current={...p};S.printed=false;S.waitingNext=false;
 engine.img=photo.img;
 engine.phase="printing";
@@ -1107,7 +1057,7 @@ engine.progress=0;S.progress=0;
 engine.stampShown=false;
 engine.startedAt=performance.now();
 /* Certificado pequeno imprime rápido: 4 pessoas por parte do papel */
-const base=p.trigger==="warmup"?2600:p.big?5600-S.speed*380:4300-S.speed*370;
+const base=p.trigger==="warmup"?2600:4300-S.speed*370;
 const queueBoost=queueRef.length>=3?0.55:queueRef.length>=1?0.8:1;
 engine.durationMs=Math.max(1700,base*queueBoost);
 currentSlotEl.style.setProperty("--reveal","0");
@@ -1129,7 +1079,7 @@ function shelfThumb(p){
 try{
 const [canvas,ctx]=makeCanvas(144,176);
 ctx.fillStyle="#fff8e7";ctx.fillRect(0,0,144,176);
-ctx.strokeStyle=p.kind==="gift"?"#8a5a00":p.kind==="follow"?"#0e7c74":"#1d1710";
+ctx.strokeStyle=p.kind==="follow"?"#0e7c74":"#1d1710";
 ctx.lineWidth=3;ctx.strokeRect(9,9,126,128);
 const img=engine.img;
 if(img&&img.naturalWidth>0){
@@ -1146,11 +1096,11 @@ ctx.fillText("thank you!",72,118);
 ctx.fillStyle="#241a12";
 ctx.font="800 14px system-ui, sans-serif";
 ctx.fillText("@"+p.uniqueId.slice(0,15),72,156,132);
-if(p.kind!=="normal"){
+if(p.kind==="follow"){
 ctx.save();ctx.translate(108,128);ctx.rotate(-0.24);
-ctx.strokeStyle=p.kind==="gift"?"#c8102e":"#0e7c74";
+ctx.strokeStyle="#0e7c74";
 ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2;
-const label=p.kind==="gift"?"VIP":"SEGUIDOR";
+const label="SEGUIDOR";
 ctx.font="900 12px system-ui, sans-serif";
 const w=ctx.measureText(label).width+12;
 ctx.strokeRect(-w/2,-10,w,20);
@@ -1162,7 +1112,7 @@ function finishParticipant(p){
 if(p.trigger==="warmup")return;
 const thumb=shelfThumb(p);
 if(thumb){
-S.shelf=[{id:p.id,label:`@${p.uniqueId}`,thumb,golden:p.golden},
+S.shelf=[{id:p.id,label:`@${p.uniqueId}`,thumb},
 ...S.shelf].slice(0,14);}
 if(!p.isTest){
 S.completedTotal+=1;store.set("certificado_feitos",S.completedTotal);}
@@ -1257,7 +1207,6 @@ const rules=[
 ["users","Entrou na live → já reconhece e a foto pequena sai impressa no papel, com flores, lanternas e o nome no “thank you!”, sem precisar comentar. Cada parte do papel cabe 4 pessoas e onde ainda não imprimiu fica só o papel limpo, branco; encheu, a máquina puxa a próxima parte"],
 ["messageCircle","Comentou → também ganha o certificado normal, se ainda não saiu no papel nesta live (entrar e depois comentar não imprime a pessoa duas vezes)"],
 ["userPlus","Seguiu → certificado com destaque, carimbo de SEGUIDOR e passa na frente dos comentários"],
-["gift","Mandou presente → fura a fila e ganha o certificado VIP com carimbo vermelho; se a pessoa já está imprimindo, vira VIP na hora. Presente maior que uma rosa imprime só a foto grande, bem no meio do papel. Presente de 100 moedas ou mais deixa a máquina dourada"],
 ["heart","Curtidas sobem no contador e enchem a tela de corações"],
 ["award","Sem ninguém participando, a máquina fica aquecendo com exemplos; quem já foi impresso fica aparecendo na folha até aquela parte encher"]];
 return `<ol class="steps">${steps.map((s)=>
