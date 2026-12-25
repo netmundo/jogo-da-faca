@@ -586,7 +586,7 @@ const store={
 get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},
 set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 const S={
-username:store.get("impressora_usuario","railson4m")||"railson4m",
+username:store.get("jogosLiveUsername","")||store.get("impressora_usuario","railson4m")||"railson4m",
 speed:Math.min(10,Math.max(1,parseInt(store.get("impressora_vel","5"),10)||5)),
 joinEnabled:store.get("impressora_join","1")!=="0",
 chatEnabled:store.get("impressora_chat","1")!=="0",
@@ -606,13 +606,19 @@ const sound=new SoundBox();
 const engine={phase:"idle",progress:0,startedAt:0,durationMs:6000,
 revealUntil:0,golden:false,img:null};
 function persistSettings(){
-store.set("impressora_usuario",S.username);
+store.set("impressora_usuario",S.username);{const _u=String(S.username||"").replace(/^@+/,"").replace(/\s/g,"");if(_u)store.set("jogosLiveUsername",_u);}
 store.set("impressora_vel",S.speed);
 store.set("impressora_join",S.joinEnabled?"1":"0");
 store.set("impressora_chat",S.chatEnabled?"1":"0");
 store.set("impressora_follow",S.followEnabled?"1":"0");
 store.set("impressora_som",S.soundEnabled?"1":"0");}
 function progressPct(){return Math.min(100,Math.round(S.progress*100));}
+
+// @ da live compartilhado: mudou em outro jogo ou na galeria, vale aqui também.
+window.addEventListener("storage",(e)=>{
+if(e.key!=="jogosLiveUsername"||!e.newValue)return;
+S.username=e.newValue;renderHeader();
+const _inp=document.getElementById("tiktok-user");if(_inp)_inp.value=S.username;});
 function renderHeader(){
 const connected=S.connState==="connected";
 const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
