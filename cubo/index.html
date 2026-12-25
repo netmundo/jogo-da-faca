@@ -567,7 +567,7 @@ const store={
 get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},
 set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 const S={
-username:store.get("cubo_usuario","railson4m")||"railson4m",
+username:store.get("jogosLiveUsername","")||store.get("cubo_usuario","railson4m")||"railson4m",
 speed:clamp(parseInt(store.get("cubo_vel","5"),10)||5,1,10),
 joinEnabled:store.get("cubo_join","1")!=="0",
 chatEnabled:store.get("cubo_chat","1")!=="0",
@@ -606,13 +606,19 @@ gripOpen:0,revealFrac:0,unrevealAt:0,particles:[],golden:false,revealAt:0,
 history:[]};
 E.cubies=solvedCube();
 function persistSettings(){
-store.set("cubo_usuario",S.username);
+store.set("cubo_usuario",S.username);{const _u=String(S.username||"").replace(/^@+/,"").replace(/\s/g,"");if(_u)store.set("jogosLiveUsername",_u);}
 store.set("cubo_vel",S.speed);
 store.set("cubo_join",S.joinEnabled?"1":"0");
 store.set("cubo_chat",S.chatEnabled?"1":"0");
 store.set("cubo_follow",S.followEnabled?"1":"0");
 store.set("cubo_som",S.soundEnabled?"1":"0");}
 function progressPct(){return Math.round((S.pieces/9)*100);}
+
+// @ da live compartilhado: mudou em outro jogo ou na galeria, vale aqui também.
+window.addEventListener("storage",(e)=>{
+if(e.key!=="jogosLiveUsername"||!e.newValue)return;
+S.username=e.newValue;renderHeader();
+const _inp=document.getElementById("tiktok-user");if(_inp)_inp.value=S.username;});
 function renderHeader(){
 const connected=S.connState==="connected";
 const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
