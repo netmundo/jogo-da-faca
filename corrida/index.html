@@ -191,7 +191,7 @@ const PONTE=(window.PONTE_URL||"").replace(/\/+$/,"");
 const store={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},
 set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 const S={
-username:store.get("corrida_usuario","railson4m")||"railson4m",
+username:store.get("jogosLiveUsername","")||store.get("corrida_usuario","railson4m")||"railson4m",
 speed:clamp(parseInt(store.get("corrida_vel","5"),10)||5,1,10),
 joinEnabled:store.get("corrida_join","1")!=="0",
 chatEnabled:store.get("corrida_chat","1")!=="0",
@@ -201,7 +201,7 @@ races:parseInt(store.get("corrida_total","0"),10)||0,
 connState:"off",connDetail:"",testMode:false,showControls:true,
 likes:0,viewers:null,phase:"idle"};
 function persistSettings(){
-store.set("corrida_usuario",S.username);store.set("corrida_vel",S.speed);
+store.set("corrida_usuario",S.username);{const _u=String(S.username||"").replace(/^@+/,"").replace(/\s/g,"");if(_u)store.set("jogosLiveUsername",_u);}store.set("corrida_vel",S.speed);
 store.set("corrida_join",S.joinEnabled?"1":"0");
 store.set("corrida_chat",S.chatEnabled?"1":"0");
 store.set("corrida_follow",S.followEnabled?"1":"0");
@@ -577,6 +577,12 @@ ctx.save();ctx.translate(c.x*W,c.y*H);ctx.rotate(c.rot);
 ctx.fillStyle=c.color;ctx.fillRect(-4,-2.5,8,5);ctx.restore();}}
 requestAnimationFrame(frame);}
 /* Interface */
+
+// @ da live compartilhado: mudou em outro jogo ou na galeria, vale aqui também.
+window.addEventListener("storage",(e)=>{
+if(e.key!=="jogosLiveUsername"||!e.newValue)return;
+S.username=e.newValue;renderHeader();
+const _inp=document.getElementById("tiktok-user");if(_inp)_inp.value=S.username;});
 function renderHeader(){
 const connected=S.connState==="connected";
 const pill=$("pill");
