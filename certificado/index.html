@@ -640,7 +640,7 @@ const store={
 get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},
 set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 const S={
-username:store.get("certificado_usuario","railson4m")||"railson4m",
+username:store.get("jogosLiveUsername","")||store.get("certificado_usuario","railson4m")||"railson4m",
 speed:Math.min(10,Math.max(1,parseInt(store.get("certificado_vel","5"),10)||5)),
 joinEnabled:store.get("certificado_join","1")!=="0",
 chatEnabled:store.get("certificado_chat","1")!=="0",
@@ -662,7 +662,7 @@ const sound=new SoundBox();
 const engine={phase:"idle",progress:0,startedAt:0,durationMs:6000,
 revealUntil:0,golden:false,img:null,stampShown:false};
 function persistSettings(){
-store.set("certificado_usuario",S.username);
+store.set("certificado_usuario",S.username);{const _u=String(S.username||"").replace(/^@+/,"").replace(/\s/g,"");if(_u)store.set("jogosLiveUsername",_u);}
 store.set("certificado_vel",S.speed);
 store.set("certificado_join",S.joinEnabled?"1":"0");
 store.set("certificado_chat",S.chatEnabled?"1":"0");
@@ -671,6 +671,12 @@ store.set("certificado_som",S.soundEnabled?"1":"0");
 store.set("certificado_vol_musica",S.musicVol);
 store.set("certificado_vol_jogo",S.gameVol);}
 function progressPct(){return Math.min(100,Math.round(S.progress*100));}
+
+// @ da live compartilhado: mudou em outro jogo ou na galeria, vale aqui também.
+window.addEventListener("storage",(e)=>{
+if(e.key!=="jogosLiveUsername"||!e.newValue)return;
+S.username=e.newValue;renderHeader();
+const _inp=document.getElementById("tiktok-user");if(_inp)_inp.value=S.username;});
 function renderHeader(){
 const connected=S.connState==="connected";
 const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
