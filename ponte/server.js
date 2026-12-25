@@ -70,14 +70,42 @@ function imageUrl(image) {
 }
 function parseUser(user) {
   if (!user) return { uniqueId: "", nickname: "", avatarUrl: null };
-  return { uniqueId: str(user, 38), nickname: str(user, 3),
-    avatarUrl: imageUrl(sub(user, 11)) ?? imageUrl(sub(user, 10)) ?? imageUrl(sub(user, 9)) };
+  const nickname = str(user, 3);
+  // uniqueId é o campo 38; se vier vazio (acontece em algumas
+  // mensagens de entrada), cai pro nickname/id pra pessoa não ser
+  // descartada pelos jogos, que exigem um identificador.
+  const uniqueId = str(user, 38) || nickname || str(user, 1028) ||
+    (num(user, 1) ? String(num(user, 1)) : "");
+  return { uniqueId, nickname,
+    avatarUrl: imageUrl(sub(user, 11)) ?? imageUrl(sub(user, 10)) ??
+      imageUrl(sub(user, 9)) ?? imageUrl(sub(user, 1012)) };
 }
 function baseEvent(kind, user) {
   return { kind, uniqueId: user.uniqueId, nickname: user.nickname, avatarUrl: user.avatarUrl,
-    comment: null, giftName: null, coins: null, repeatCount: null, likeCount: null };
+    comment: null, giftName: null, coins: null, repeatCount: null, likeCount: null,
+    memberCount: null };
 }
-function parseEvents(payload, seen) {
+// Chave de exibição da mensagem (common.displayText): é nela que o
+// TikTok marca o tipo de algumas mensagens sociais, ex.:
+// "pm_mt_join_message_other_viewer" (entrou), "..._follow_...",
+// "..._share_...". Sem ler isso, entrada via Social virava "share"
+// e nenhum jogo imprimia a foto de quem entrou (live de 25/12/2026).
+function displayKey(msg) {
+  const common = sub(msg, 1);
+  if (!common) return "";
+  const text = sub(common, 8);
+  if (!text) return str(common, 7).toLowerCase();
+  const parts = [str(text, 1), str(text, 2)];
+  for (const pieceField of text.get(4) ?? []) {
+    if (!pieceField.bytes) continue;
+    const piece = decodeMessage(pieceField.bytes);
+    parts.push(str(piece, 11));
+    const ref = sub(piece, 24);
+    if (ref) parts.push(str(ref, 1), str(ref, 2));
+  }
+  return parts.join(" ").toLowerCase();
+}
+function parseEvents(payload, seen, stats) {
   const events = []; let viewers = null;
   const result = decodeMessage(payload);
   for (const entry of result.get(1) ?? []) {
@@ -89,6 +117,7 @@ function parseEvents(payload, seen) {
     const payloadBytes = base.get(2)?.[0]?.bytes;
     if (!payloadBytes) continue;
     const msg = decodeMessage(payloadBytes);
+    if (stats) stats.methods[method] = (stats.methods[method] ?? 0) + 1;
     switch (method) {
       case "WebcastChatMessage": {
         const ev = baseEvent("chat", parseUser(sub(msg, 2))); ev.comment = str(msg, 3); events.push(ev); break;
@@ -100,14 +129,45 @@ function parseEvents(payload, seen) {
         ev.giftName = gift ? str(gift, 16) : ""; ev.coins = gift ? num(gift, 12) : 0;
         ev.repeatCount = Math.max(1, num(msg, 5)); events.push(ev); break;
       }
-      case "WebcastSocialMessage":
-        events.push(baseEvent(num(msg, 4) === 1 ? "follow" : "share", parseUser(sub(msg, 2)))); break;
+      case "WebcastSocialMessage": {
+        // Entrada na live também chega por aqui, com a chave
+        // "pm_mt_join_message_other_viewer" no displayText. Antes
+        // tudo que não era follow virava "share" e a entrada se
+        // perdia. A chave manda; o action (1=follow) é o reserva.
+        const key = displayKey(msg);
+        const action = num(msg, 4);
+        if (stats) {
+          stats.socialKeys[key || "(sem chave)"] =
+            (stats.socialKeys[key || "(sem chave)"] ?? 0) + 1;
+          stats.socialActions[action] = (stats.socialActions[action] ?? 0) + 1;
+        }
+        const kind = key.includes("join") ? "member"
+          : key.includes("follow") || action === 1 ? "follow" : "share";
+        const ev = baseEvent(kind, parseUser(sub(msg, 2)));
+        if (kind === "member" && ev.uniqueId)
+          console.log(`[ponte] entrada na live (social): @${ev.uniqueId}`);
+        events.push(ev); break;
+      }
       case "WebcastLikeMessage": {
         const ev = baseEvent("like", parseUser(sub(msg, 5)));
         ev.likeCount = Math.max(1, num(msg, 2)); events.push(ev); break;
       }
-      case "WebcastMemberMessage":
-        if (num(msg, 10) === 1) events.push(baseEvent("member", parseUser(sub(msg, 2)))); break;
+      case "WebcastMemberMessage": {
+        // Não filtra mais por action===1: na live de 25/12/2026 as
+        // pessoas entraram e nenhum jogo imprimiu — o action pode
+        // vir 0/ausente ou outro valor conforme a sala. Qualquer
+        // MemberMessage com usuário é uma pessoa presente; os jogos
+        // já deduplicam (uma vez por pessoa por sessão) e ignoram o
+        // próprio @. O action fica contado em stats p/ diagnóstico.
+        const action = num(msg, 10);
+        if (stats) stats.memberActions[action] =
+          (stats.memberActions[action] ?? 0) + 1;
+        const ev = baseEvent("member", parseUser(sub(msg, 2)));
+        ev.memberCount = num(msg, 3) || null;
+        if (ev.uniqueId)
+          console.log(`[ponte] entrada na live (member action=${action}): @${ev.uniqueId}`);
+        events.push(ev); break;
+      }
       case "WebcastRoomUserSeqMessage": {
         const count = num(msg, 3); if (count > 0) viewers = count; break;
       }
@@ -122,25 +182,50 @@ function parseEvents(payload, seen) {
 // estando no ar. Por isso TODA consulta (descoberta e entrada na sala)
 // leva o conjunto de cookies que a página inicial entrega a qualquer
 // visitante — sem login, sem senha.
-let cachedCookies = null;
+// Jar de cookies: guarda TODOS os cookies que qualquer resposta do
+// TikTok entregar (página inicial, /live, página da live, API) e
+// reaproveita o conjunto completo na descoberta e na entrada da sala.
+// Motivo: em alguns IPs a página inicial não entrega o ttwid de
+// primeira, mas outra página entrega — e a descoberta pode funcionar
+// mesmo sem passe. Antes, sem ttwid a ponte desistia antes de tentar
+// entrar na sala ("não liberou o passe anônimo").
+const cookieJar = new Map(); // nome -> valor
+let cookieJarAt = 0;
+function mergeSetCookies(res) {
+  for (const c of res.headers.getSetCookie?.() ?? []) {
+    const pair = (c.split(";")[0] ?? "").trim();
+    const eq = pair.indexOf("=");
+    if (eq > 0 && pair.length > eq + 1) cookieJar.set(pair.slice(0, eq), pair.slice(eq + 1));
+  }
+  if (cookieJar.size) cookieJarAt = Date.now();
+}
+function jarHeader() {
+  return [...cookieJar].map(([k, v]) => `${k}=${v}`).join("; ");
+}
+function hasPass() { return cookieJar.has("ttwid"); }
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 async function fetchCookies(force = false) {
-  if (!force && cachedCookies && Date.now() - cachedCookies.at < 30 * 60_000) return cachedCookies.value;
-  for (let attempt = 0; attempt < 3; attempt++) {
+  if (!force && hasPass() && Date.now() - cookieJarAt < 30 * 60_000) return jarHeader();
+  const fontes = [
+    "https://www.tiktok.com/",
+    "https://www.tiktok.com/live",
+    "https://www.tiktok.com/foryou",
+  ];
+  for (let attempt = 0; attempt < fontes.length; attempt++) {
     try {
-      const res = await fetch("https://www.tiktok.com/", {
-        headers: browserHeaders(),
+      const res = await fetch(fontes[attempt], {
+        headers: browserHeaders({ Accept: "text/html,application/xhtml+xml,application/json" }),
         signal: AbortSignal.timeout(10000),
       });
-      const pairs = (res.headers.getSetCookie?.() ?? [])
-        .map((c) => (c.split(";")[0] ?? "").trim())
-        .filter((p) => p.includes("=") && p.length > 3);
-      if (pairs.some((p) => p.startsWith("ttwid="))) {
-        cachedCookies = { value: pairs.join("; "), at: Date.now() };
-        return cachedCookies.value;
-      }
-    } catch { /* tenta de novo */ }
+      mergeSetCookies(res);
+      await res.text().catch(() => {}); // consome o corpo p/ liberar a conexão
+      if (hasPass()) return jarHeader();
+    } catch { /* tenta a próxima fonte */ }
+    if (attempt < fontes.length - 1) await sleep(600 * (attempt + 1));
   }
-  return cachedCookies?.value ?? null;
+  // Sem passe ainda: devolve o que tiver no jar (pode ser "") — quem
+  // chama decide; a entrada na sala é tentada mesmo assim.
+  return jarHeader();
 }
 function browserHeaders(extra = {}) {
   return {
@@ -165,6 +250,7 @@ async function resolveViaApi(username, cookies) {
     headers: browserHeaders(cookies ? { Cookie: cookies } : {}),
     signal: AbortSignal.timeout(10000),
   });
+  mergeSetCookies(res);
   const json = await res.json().catch(() => null);
   const data = json?.data ?? null;
   const user = data?.user ?? {}, liveRoom = data?.liveRoom ?? {};
@@ -176,13 +262,14 @@ async function resolveViaApi(username, cookies) {
   const roomIdRaw = liveRoom.roomId ?? user.roomId;
   const roomId = typeof roomIdRaw === "string" && roomIdRaw ? roomIdRaw : null;
   const isLive = (liveRoom.status ?? user.status) === 2 && !!roomId;
-  return { isLive, roomId, nickname: user.nickname ?? null };
+  return { isLive, roomId, nickname: user.nickname ?? null, known: true };
 }
 async function resolveViaHtml(username, cookies) {
   const res = await fetch(`https://www.tiktok.com/@${encodeURIComponent(username)}/live`, {
     headers: browserHeaders({ Accept: "text/html,application/xhtml+xml", ...(cookies ? { Cookie: cookies } : {}) }),
     signal: AbortSignal.timeout(10000),
   });
+  mergeSetCookies(res);
   if (!res.ok) { lastDiag = { via: "html", http: res.status, at: new Date().toISOString() }; return null; }
   const html = await res.text();
   const owner = html.match(new RegExp(`"uniqueId":"${escapeRegExp(username)}"[^}]*?"roomId":"(\\d*)"[^}]*?"status":(\\d+)`, "i"));
@@ -190,7 +277,7 @@ async function resolveViaHtml(username, cookies) {
     userStatus: owner ? Number(owner[2]) : null, at: new Date().toISOString() };
   if (!owner) return null;
   const roomId = owner[1] || null;
-  return { isLive: Number(owner[2]) === 2 && !!roomId, roomId, nickname: null };
+  return { isLive: Number(owner[2]) === 2 && !!roomId, roomId, nickname: null, known: true };
 }
 async function resolveRoom(username) {
   // A consulta pública não enxerga algumas contas (privadas/regionais):
@@ -198,6 +285,7 @@ async function resolveRoom(username) {
   // ainda não apareceu para a consulta. O jogo fica esperando.
   // Com cookies anônimos; se não enxergar, renova os cookies e tenta
   // mais uma vez (passe vencido/recusado é causa comum em datacenter).
+  let lastKnown = null;
   for (let round = 0; round < 2; round++) {
     const cookies = await fetchCookies(round > 0);
     const a = await resolveViaApi(username, cookies).catch(() => null);
@@ -205,8 +293,11 @@ async function resolveRoom(username) {
     const b = await resolveViaHtml(username, cookies).catch(() => null);
     if (b?.isLive) return b;
     if (a) return a; // a API respondeu de verdade: não está ao vivo
+    if (b) lastKnown = b;
   }
-  return { isLive: false, roomId: null, nickname: null };
+  // known=false: a consulta não enxergou nada — não prova que a live
+  // acabou, só que não deu para confirmar agora.
+  return lastKnown ?? { isLive: false, roomId: null, nickname: null, known: false };
 }
 function socketUrl(host, roomId) {
   const params = new URLSearchParams({
@@ -231,6 +322,8 @@ function getRoom(username) {
   if (!room) {
     room = { username, ws: null, connecting: false, roomId: null, viewers: null,
       events: [], seq: 0, seen: new Set(), lastPoll: Date.now(), lastCheck: 0,
+      stats: { methods: {}, memberActions: {}, socialKeys: {}, socialActions: {} },
+      lastMessageAt: 0, lastConfirmedAt: 0, checkingLive: false,
       status: "offline", message: "" };
     rooms.set(username, room);
   }
@@ -243,37 +336,52 @@ async function connectRoom(room) {
   try {
     const info = await resolveRoom(room.username);
     if (!info.isLive || !info.roomId) {
-      room.status = "offline";
+      room.status = "offline"; room.viewers = null; room.roomId = null;
       room.message = `@${room.username} ainda não está ao vivo (ou a consulta pública não enxerga a sala agora). Entra na live que o jogo conecta sozinho quando ela aparecer.`;
       return;
     }
     room.roomId = info.roomId;
-    let cookies = await fetchCookies();
-    if (!cookies) { room.status = "offline"; room.message = "O TikTok não liberou o passe anônimo agora. Tentando de novo em instantes…"; return; }
-    for (let round = 0; round < 2; round++) {
+    // Entrada com o MESMO conjunto completo e fresco de cookies da
+    // descoberta (jar). Mesmo sem o passe (ttwid), tenta entrar: em
+    // rede residencial a sala às vezes aceita, e desistir sem tentar
+    // era o erro "não liberou o passe anônimo". Novas tentativas com
+    // espera crescente, renovando os cookies a cada rodada.
+    for (let round = 0; round < 3; round++) {
+      const cookies = await fetchCookies(round > 0);
+      room.message = hasPass()
+        ? "Live encontrada, entrando na sala…"
+        : "Live encontrada, pedindo o passe de visitante ao TikTok…";
       for (const host of WS_HOSTS) {
         if (await trySocket(room, host, cookies)) return;
       }
-      const fresh = await fetchCookies(true);
-      if (!fresh || fresh === cookies) break;
-      cookies = fresh;
+      if (round < 2) await sleep(1500 * (round + 1));
     }
     room.status = "offline";
-    room.message = "A live foi encontrada, mas a entrada na sala foi recusada. Confere se a live continua no ar — tentando de novo…";
+    room.message = hasPass()
+      ? "A live foi encontrada, mas o TikTok recusou a entrada na sala agora. Ele oscila nisso — o jogo continua tentando sozinho."
+      : "A live foi encontrada, mas o TikTok não liberou o passe de visitante agora. O jogo continua tentando sozinho em instantes…";
   } catch {
     room.status = "offline"; room.message = "Falha ao procurar a live. Tentando de novo…";
   } finally { room.connecting = false; }
 }
 function trySocket(room, host, cookies) {
   return new Promise((resolve) => {
-    let opened = false, settled = false, seq = 0, heartbeat = null;
+    let opened = false, settled = false, seq = 0, heartbeat = null, confirmTimer = null;
     const ws = new WebSocket(socketUrl(host, room.roomId), {
-      headers: { "User-Agent": UA, Cookie: cookies, Origin: "https://www.tiktok.com" },
+      headers: browserHeaders({ Origin: "https://www.tiktok.com",
+        ...(cookies ? { Cookie: cookies } : {}) }),
     });
     const done = (ok) => { if (!settled) { settled = true; clearTimeout(deadline); resolve(ok); } };
     const deadline = setTimeout(() => { if (!opened) { try { ws.close(); } catch {} done(false); } }, 12000);
     ws.on("open", () => {
-      opened = true; room.ws = ws; room.status = "live"; room.message = "";
+      // Abrir o WebSocket NÃO prova live: só vira "live" quando a sala
+      // responder (primeira mensagem). Sem resposta em 20s, fecha.
+      opened = true; room.ws = ws; room.status = "connecting";
+      room.message = "Live encontrada, entrando na sala…";
+      room.lastMessageAt = 0; room.lastConfirmedAt = 0;
+      confirmTimer = setTimeout(() => {
+        if (room.ws === ws && room.status !== "live") { try { ws.close(); } catch {} }
+      }, 20000);
       const enter = Buffer.from([...fieldVarint(1, BigInt(room.roomId)), ...fieldVarint(4, 12n),
         ...fieldString(5, "audience"),
         ...fieldVarint(8, BigInt(Math.floor(Math.random() * 1e15) + 1)), ...fieldString(9, "0")]);
@@ -287,13 +395,18 @@ function trySocket(room, host, cookies) {
       done(true);
     });
     ws.on("message", (data) => {
+      room.lastMessageAt = Date.now(); room.lastConfirmedAt = Date.now();
+      if (room.ws === ws && room.status !== "live") {
+        room.status = "live"; room.message = "";
+        if (confirmTimer) clearTimeout(confirmTimer);
+      }
       try {
         const frame = decodeMessage(data);
         if (str(frame, 7) !== "msg") return;
         let payload = frame.get(8)?.[0]?.bytes;
         if (!payload) return;
         if (payload[0] === 0x1f && payload[1] === 0x8b) payload = zlib.gunzipSync(payload);
-        const { events, viewers, needAck, ackText } = parseEvents(payload, room.seen);
+        const { events, viewers, needAck, ackText } = parseEvents(payload, room.seen, room.stats);
         if (viewers) room.viewers = viewers;
         for (const ev of events) { ev.id = ++room.seq; room.events.push(ev); }
         if (room.events.length > 500) room.events.splice(0, room.events.length - 500);
@@ -304,14 +417,47 @@ function trySocket(room, host, cookies) {
     });
     ws.on("close", () => {
       if (heartbeat) clearInterval(heartbeat);
-      if (room.ws === ws) { room.ws = null; room.status = "offline"; room.lastCheck = 0; }
+      if (confirmTimer) clearTimeout(confirmTimer);
+      if (room.ws === ws) { room.ws = null; room.status = "offline"; room.viewers = null; room.lastCheck = 0; }
       if (!opened) done(false);
     });
     ws.on("error", () => { if (!opened) done(false); });
   });
 }
+// "live" precisa de prova fresca: mensagem da sala ou reconfirmação
+// na consulta pública. Sem isso, o /poll devolve offline em vez de
+// deixar o jogo mostrando AO VIVO depois que a live acabou.
+function effectiveStatus(room) {
+  if (room.status !== "live") return room.status;
+  if (!room.ws || room.ws.readyState !== WebSocket.OPEN) return "offline";
+  const fresh = Math.max(room.lastConfirmedAt, room.lastMessageAt);
+  if (Date.now() - fresh > 75000) return "offline";
+  return "live";
+}
+async function revalidateRoom(room) {
+  if (room.checkingLive) return;
+  room.checkingLive = true;
+  try {
+    const info = await resolveRoom(room.username).catch(() => null);
+    if (info?.isLive && (!info.roomId || !room.roomId || info.roomId === room.roomId)) {
+      room.lastConfirmedAt = Date.now();
+    } else if (info?.known) {
+      // A consulta respondeu: não está ao vivo (ou é outra sala).
+      try { room.ws?.close(); } catch {}
+      room.ws = null; room.status = "offline"; room.viewers = null;
+      room.roomId = null; room.lastCheck = 0;
+      room.message = `@${room.username} ainda não está ao vivo (ou a consulta pública não enxerga a sala agora). Entra na live que o jogo conecta sozinho quando ela aparecer.`;
+    } else if (Date.now() - room.lastMessageAt < 30000) {
+      room.lastConfirmedAt = Date.now(); // a sala está falando: é prova
+    }
+  } finally { room.checkingLive = false; }
+}
 setInterval(() => { // fecha salas que ninguém está assistindo pelo jogo
   for (const [name, room] of rooms) {
+    if (room.ws && Date.now() - Math.max(room.lastConfirmedAt, room.lastMessageAt) > 90_000
+        && room.status === "live") {
+      try { room.ws.close(); } catch {} // sem prova de live: não finge
+    }
     if (Date.now() - room.lastPoll > 3 * 60_000) {
       try { room.ws?.close(); } catch {}
       rooms.delete(name);
@@ -361,8 +507,11 @@ const server = http.createServer(async (req, res) => {
     if (!/^[A-Za-z0-9._]{1,30}$/.test(username))
       return sendJson(res, { ok: false, message: "@ inválido." });
     const info = await resolveRoom(username).catch(() => null);
+    if (!hasPass()) await fetchCookies(true).catch(() => {});
     return sendJson(res, { ok: true, username, isLive: !!info?.isLive,
-      roomId: info?.roomId ?? null, diag: lastDiag });
+      roomId: info?.roomId ?? null, passeObtido: hasPass(),
+      cookies: [...cookieJar.keys()], diag: lastDiag,
+      stats: rooms.get(username)?.stats ?? null });
   }
   if (url.pathname === "/avatar") return proxyAvatar(res, url.searchParams.get("url") ?? "");
   if (url.pathname === "/poll") {
@@ -372,9 +521,14 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, { status: "offline", events: [], viewers: null, cursor: 0, message: "@ inválido." });
     const room = getRoom(username);
     room.lastPoll = Date.now();
-    if (!room.ws || room.ws.readyState !== WebSocket.OPEN) connectRoom(room); // sem travar a resposta
+    if (room.status === "live" && Date.now() - room.lastConfirmedAt > 30000)
+      void revalidateRoom(room); // reconfirma sem travar a resposta
+    if (!room.ws || room.ws.readyState !== WebSocket.OPEN) connectRoom(room);
+    const status = effectiveStatus(room);
     return sendJson(res, {
-      status: room.status, viewers: room.viewers, message: room.message,
+      status, viewers: status === "live" ? room.viewers : null,
+      message: status === "live" ? "" : room.message,
+      liveConfirmedAt: room.lastConfirmedAt || null, stats: room.stats,
       cursor: room.seq, events: room.events.filter((e) => e.id > since),
     });
   }
