@@ -241,6 +241,9 @@ própria live, volta pro teu @.</p>
 <input id="speed" type="range" min="1" max="10" step="1">
 <p class="hint0">Presente monta mais rápido e fura a fila. Com fila grande o jogo acelera sozinho.</p>
 </div>
+<label class="toggle"><span><span class="tl">Entrada na live entra na fila</span>
+<span class="th">Quem entrar já tem a foto montada no cubo em preto e branco, sem precisar comentar</span></span>
+<input id="optJoin" type="checkbox" aria-label="Entrada na live entra na fila"></label>
 <label class="toggle"><span><span class="tl">Comentário entra na fila</span>
 <span class="th">Quem comentar monta a foto em preto e branco</span></span>
 <input id="optChat" type="checkbox" aria-label="Comentário entra na fila"></label>
@@ -307,19 +310,20 @@ if(trigger==="manual"||trigger==="upload")return 60;
 return 10;}
 function filterFor(p){
 if(!p)return "none";
-if(p.trigger==="chat")return "grayscale(1) contrast(1.06)";
+if(p.trigger==="chat"||p.trigger==="join")return "grayscale(1) contrast(1.06)";
 if(p.trigger==="follow")return "saturate(.45) contrast(1.03)";
 return "saturate(1.12) contrast(1.03)";}
 function modeText(p){
 if(p.golden)return "CUBO DOURADO";
 if(p.trigger==="gift")return "colorido e rápido";
 if(p.trigger==="follow")return "cor parcial";
-if(p.trigger==="chat")return "preto e branco";
+if(p.trigger==="chat"||p.trigger==="join")return "preto e branco";
 return "colorido";}
 function triggerText(p){
 switch(p.trigger){
 case "gift":return `mandou ${p.giftName||"presente"}${p.repeatCount>1?` ×${p.repeatCount}`:""}`;
 case "follow":return "começou a seguir";
+case "join":return "entrou na live";
 case "chat":return "comentou na live";
 case "upload":return "foto escolhida";
 case "warmup":return "aquecendo as mãos…";
@@ -565,6 +569,7 @@ set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
 const S={
 username:store.get("cubo_usuario","railson4m")||"railson4m",
 speed:clamp(parseInt(store.get("cubo_vel","5"),10)||5,1,10),
+joinEnabled:store.get("cubo_join","1")!=="0",
 chatEnabled:store.get("cubo_chat","1")!=="0",
 followEnabled:store.get("cubo_follow","1")!=="0",
 soundEnabled:store.get("cubo_som","1")!=="0",
@@ -574,6 +579,10 @@ current:null,queue:[],shelf:[],likes:0,viewers:null,pieces:0,revealed:false,
 scrambling:false};
 const queueRef=[];let currentRef=null,busy=false;
 const cooldown=new Map(),avatarCache=new Map();
+/* Quem já foi reconhecido nesta sessão (entrou ou comentou):
+   entrada+comentário não duplicam na fila. Presente e follow
+   continuam valendo e sobem a foto. */
+const welcomed=new Set();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
 const sound=new SoundBox();
 /* Cores das faces: precisam existir ANTES do estado visual abaixo,
@@ -599,6 +608,7 @@ E.cubies=solvedCube();
 function persistSettings(){
 store.set("cubo_usuario",S.username);
 store.set("cubo_vel",S.speed);
+store.set("cubo_join",S.joinEnabled?"1":"0");
 store.set("cubo_chat",S.chatEnabled?"1":"0");
 store.set("cubo_follow",S.followEnabled?"1":"0");
 store.set("cubo_som",S.soundEnabled?"1":"0");}
@@ -764,23 +774,35 @@ function handleLiveEvent(event){
 const kind=event.kind==="comment"?"chat":event.kind;
 if(kind==="like"){
 S.likes+=event.likeCount||1;renderHeader();spawnHeart();return;}
-if(kind==="member"){
+if(kind==="member"||kind==="join"){
 if(event.memberCount){S.viewers=event.memberCount;renderHeader();}
+/* Entrou na live, já reconhece e entra na fila igual a um
+   comentário: não precisa comentar pra foto aparecer. */
+if(!event.uniqueId||!S.joinEnabled)return;
+const joinKey=event.uniqueId.toLowerCase();
+if(joinKey===S.username.replace(/^@+/,"").toLowerCase())return;
+if(welcomed.has(joinKey))return;
+welcomed.add(joinKey);cooldown.set(joinKey,Date.now());
+enqueue(makeParticipant("join",event.uniqueId,event.nickname,event.avatarUrl));
 return;}
 if(!event.uniqueId)return;
 if(kind==="chat"){
 if(!S.chatEnabled)return;
+if(welcomed.has(event.uniqueId.toLowerCase()))return;
 const last=cooldown.get(event.uniqueId.toLowerCase())||0;
 if(Date.now()-last<45000)return;
+welcomed.add(event.uniqueId.toLowerCase());
 cooldown.set(event.uniqueId.toLowerCase(),Date.now());
 enqueue(makeParticipant("chat",event.uniqueId,event.nickname,event.avatarUrl));
 }else if(kind==="gift"){
+welcomed.add(event.uniqueId.toLowerCase());
 enqueue(makeParticipant("gift",event.uniqueId,event.nickname,event.avatarUrl,{
 giftName:event.giftName||undefined,coins:event.coins||0,
 repeatCount:event.repeatCount||1}));
 pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"gift");
 }else if(kind==="follow"){
 if(!S.followEnabled)return;
+welcomed.add(event.uniqueId.toLowerCase());
 enqueue(makeParticipant("follow",event.uniqueId,event.nickname,event.avatarUrl));
 pushToast(`@${event.uniqueId} começou a seguir!`,"follow");
 }else if(kind==="share"){
@@ -852,7 +874,7 @@ if(dados.status==="live"){
 lastLivePollAt=Date.now();
 if(!wasLive||S.connState!=="connected"){wasLive=true;
 setConn("connected",
-`Conectado na live de @${handle}. Comentou ou mandou presente, entra na fila!`);}
+`Conectado na live de @${handle}. Entrou, comentou ou mandou presente, entra na fila!`);}
 if(dados.viewers!==null&&dados.viewers!==undefined){
 S.viewers=dados.viewers;renderHeader();}
 if(first){first=false;}
@@ -905,6 +927,9 @@ pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"gift");
 }else if(roll<0.48){
 enqueue(makeParticipant("follow",name,name,null,{dataUrl,isTest:true}));
 pushToast(`@${name} começou a seguir! (teste)`,"follow");
+}else if(roll<0.78){
+enqueue(makeParticipant("join",name,name,null,{dataUrl,isTest:true}));
+pushToast(`@${name} entrou na live! (teste)`,"info");
 }else{
 enqueue(makeParticipant("chat",name,name,null,{dataUrl,isTest:true}));}
 S.likes+=Math.floor(3+Math.random()*20);renderHeader();spawnHeart();};
@@ -1651,7 +1676,7 @@ const steps=[
 ["3. Volta pro jogo e conecta",`Com a live no ar, volta pra esta tela e toca em Conectar na live. O jogo acha a sala do @${handle} sozinho — sem senha. Se conectar antes de entrar ao vivo, ele fica esperando e conecta quando a live começar.`],
 ["4. Esconde os botões","Toca no olhinho pra sumir com os controles. Quem assiste vê só o cubo, as mãos e a fila. Toca no olhinho de novo pra voltar."]];
 const rules=[
-["messageCircle","Comentou → entra na fila e a foto monta peça por peça em preto e branco"],
+["messageCircle","Entrou ou comentou → entra na fila e a foto monta peça por peça em preto e branco"],
 ["userPlus","Seguiu → passa na frente dos comentários e a foto monta com cor parcial"],
 ["gift","Mandou presente → fura a fila e monta colorido e mais rápido; presente de 100 moedas ou mais deixa o cubo dourado"],
 ["heart","Curtidas sobem no contador e enchem a tela de corações"],
@@ -1688,6 +1713,7 @@ function syncSettingsInputs(){
 $("tiktok-user").value=S.username;
 $("speed").value=S.speed;
 $("speedVal").textContent=S.speed+"/10";
+$("optJoin").checked=S.joinEnabled;
 $("optChat").checked=S.chatEnabled;
 $("optFollow").checked=S.followEnabled;
 $("optSom").checked=S.soundEnabled;}
@@ -1723,6 +1749,8 @@ $("tiktok-user").addEventListener("blur",persistSettings);
 $("speed").addEventListener("input",(e)=>{
 S.speed=Number(e.target.value);
 $("speedVal").textContent=S.speed+"/10";persistSettings();});
+$("optJoin").addEventListener("change",(e)=>{
+S.joinEnabled=e.target.checked;persistSettings();});
 $("optChat").addEventListener("change",(e)=>{
 S.chatEnabled=e.target.checked;persistSettings();});
 $("optFollow").addEventListener("change",(e)=>{
