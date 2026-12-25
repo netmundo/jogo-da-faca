@@ -221,7 +221,7 @@ font-size:14px;line-height:1.625}
 autocorrect="off" maxlength="30"></div>
 <p class="hint">Só o @, sem senha e sem chave. Pode ser o teu @ (pra tua live) ou o @ de
 qualquer pessoa que esteja ao vivo numa live pública, pra testar: o jogo lê
-os comentários e presentes daquela live enquanto ela estiver no ar. Pra tua
+os comentários daquela live enquanto ela estiver no ar. Pra tua
 própria live, volta pro teu @.</p>
 </div>
 <div>
@@ -288,15 +288,13 @@ volumeX:'<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 
 function icon(name,size,extra){
 return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra||""}>${ICONS[name]}</svg>`;}
 function resolutionFor(trigger,coins){
-if(trigger==="gift"){
-if(coins>=1000)return 144;if(coins>=300)return 112;if(coins>=100)return 88;
-if(coins>=30)return 72;if(coins>=10)return 60;if(coins>=5)return 52;return 44;}
+/* Presente entra igual a comentário (32×32), sem corte mais fino. */
 if(trigger==="follow")return 40;
 if(trigger==="warmup")return 26;
 if(trigger==="upload")return 64;
 return 32;}
 function priorityFor(trigger,coins){
-if(trigger==="gift")return 100+Math.min(900,coins);
+/* Presente não fura a fila: mesma prioridade de entrada/comentário. */
 if(trigger==="follow")return 50;
 if(trigger==="manual"||trigger==="upload")return 60;
 return 10;}
@@ -387,7 +385,7 @@ const g=Math.round((at(x1,y1,1)-at(x0,y1,1)-at(x1,y0,1)+at(x0,y0,1))/area);
 const b=Math.round((at(x1,y1,2)-at(x0,y1,2)-at(x1,y0,2)+at(x0,y0,2))/area);
 return `rgb(${r},${g},${b})`;}
 /* Foto final: a original nítida. As passadas cortam na grade da ação
-   (comentário 32×32 = 1024 pixels, mais fino pra follow/presente). */
+   (comentário 32×32 = 1024 pixels, mais fino só pra follow). */
 function buildSharpCanvas(source){
 const img=source.img;
 const side=Math.min(img.naturalWidth,img.naturalHeight);
@@ -603,7 +601,7 @@ if(!warmupCache)warmupCache=[
 {label:"Balão",dataUrl:sceneBalloon()},
 {label:"Foguete",dataUrl:sceneRocket()}];
 return warmupCache;}
-/* Faca desenhada (a mesma do Space; dourada no presente grande) */
+/* Faca desenhada (a mesma do Space) */
 function knifeSvg(golden){
 const edge=golden?"#b97e10":"#5f7d95";
 return `<svg viewBox="0 0 200 200" aria-hidden="true"><defs>
@@ -644,8 +642,8 @@ current:null,queue:[],shelf:[],likes:0,viewers:null,cuts:0,revealed:false,waitin
 const queueRef=[];let currentRef=null,busy=false;
 const cooldown=new Map(),avatarCache=new Map();
 /* Quem já foi reconhecido nesta sessão (entrou ou comentou):
-   entrada+comentário não duplicam na fila. Presente e follow
-   continuam valendo e sobem a foto. */
+   entrada+comentário não duplicam na fila. Presente entra igual a
+   comentário, sem vantagem; follow continua valendo. */
 const welcomed=new Set();
 let pollGeneration=0,testTimer=null,warmupIndex=0;
 const sound=new SoundBox();
@@ -722,14 +720,14 @@ const row=$("queueRow");
 let html=`<span id="queueLabel">FILA${S.queue.length>0?` (${S.queue.length})`:""}</span>`;
 if(S.queue.length===0){
 html+=`<span id="queueEmpty">${S.connState==="connected"||S.testMode?
-"ninguém esperando — comenta ou manda presente!":
+"ninguém esperando — entra ou comenta!":
 "conecta na live ou toca em Teste"}</span>`;
 }else{
 html+=S.queue.slice(0,10).map((p)=>{
 const img=p.avatarDataUrl||p.avatarUrl?
 `<img src="${esc(p.avatarDataUrl||p.avatarUrl)}" alt="">`:
 `<span class="ini">${esc(p.uniqueId.slice(0,1).toUpperCase())}</span>`;
-return `<span class="chip${p.trigger==="gift"?" gift":""}">${img}@${esc(p.uniqueId)}${p.trigger==="gift"?icon("gift",13):""}</span>`;}).join("");}
+return `<span class="chip">${img}@${esc(p.uniqueId)}</span>`;}).join("");}
 row.innerHTML=html;}
 function renderShelf(){
 const row=$("shelfRow");
@@ -805,26 +803,9 @@ existing.resolution=Math.max(existing.resolution,participant.resolution);
 existing.golden=existing.golden||participant.golden;
 if(participant.avatarUrl)existing.avatarUrl=participant.avatarUrl;}
 syncQueue();return;}
-if(currentRef&&currentRef.uniqueId.toLowerCase()===key&&participant.trigger==="gift"){
-const previousResolution=currentRef.resolution;
-currentRef.resolution=Math.max(previousResolution,participant.resolution);
-currentRef.golden=currentRef.golden||participant.golden;
-engine.golden=currentRef.golden;
-if(currentRef.resolution>previousResolution&&engine.source){
-if(engine.phase==="cutting"){
-const newTotal=currentRef.resolution**2-1;
-engine.plan=buildSplitPlan(engine.cells,
-Math.max(0,newTotal-engine.splitsDone));
-engine.planIndex=0;
-engine.totalSplits=engine.splitsDone+engine.plan.length;
-const fraction=engine.totalSplits>0?engine.splitsDone/engine.totalSplits:0;
-if(engine.durationMs*(1-fraction)<1800&&fraction<1)
-engine.durationMs=1800/(1-fraction);
-engine.startedAt=performance.now()-fraction*engine.durationMs;
-}else if(engine.phase==="reveal"){
-if(!engine.revealCanvas)engine.revealCanvas=buildSharpCanvas(engine.source);
-engine.revealUntil=Math.max(engine.revealUntil,performance.now()+1800);}}
-S.current={...currentRef};renderBanner();return;}
+/* Presente de quem já está cortando/revelando: só agradece (toast),
+   sem duplicar e sem mudar resolução nem visual. */
+if(currentRef&&currentRef.uniqueId.toLowerCase()===key&&participant.trigger==="gift")return;
 queueRef.push(participant);syncQueue();void pumpQueue();}
 function makeParticipant(trigger,uniqueId,nickname,avatarUrl,extra){
 extra=extra||{};
@@ -836,7 +817,7 @@ avatarDataUrl:extra.dataUrl||null,trigger,giftName:extra.giftName,coins,
 repeatCount:extra.repeatCount||1,
 resolution:resolutionFor(trigger,coins),
 priority:priorityFor(trigger,coins),
-golden:trigger==="gift"&&coins>=100,
+golden:false,
 enqueuedAt:Date.now()};}
 function handleLiveEvent(event){
 if(event.kind==="like"){
@@ -866,7 +847,7 @@ welcomed.add(event.uniqueId.toLowerCase());
 enqueue(makeParticipant("gift",event.uniqueId,event.nickname,event.avatarUrl,{
 giftName:event.giftName||undefined,coins:event.coins||0,
 repeatCount:event.repeatCount||1}));
-pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"gift");
+pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"info");
 }else if(event.kind==="follow"){
 if(!S.followEnabled)return;
 welcomed.add(event.uniqueId.toLowerCase());
@@ -939,7 +920,7 @@ if(dados.status==="live"){
 lastLivePollAt=Date.now();
 if(!wasLive||S.connState!=="connected"){wasLive=true;
 setConn("connected",
-`Conectado na live de @${handle}. Entrou, comentou ou mandou presente, entra na fila!`);}
+`Conectado na live de @${handle}. Entrou ou comentou, já aparece!`);}
 if(dados.viewers!==null&&dados.viewers!==undefined){
 S.viewers=dados.viewers;renderHeader();}
 if(first){first=false;}
@@ -989,12 +970,7 @@ const gifts=[
 const gift=gifts[Math.floor(Math.random()*gifts.length)]||gifts[0];
 enqueue(makeParticipant("test",name,name,null,{
 giftName:gift.giftName,coins:gift.coins,dataUrl:generatedAvatar(name)}));
-const queued=queueRef.find((p)=>p.uniqueId===name);
-if(queued){
-queued.resolution=resolutionFor("gift",gift.coins);
-queued.priority=priorityFor("gift",gift.coins);
-queued.golden=gift.coins>=100;syncQueue();}
-pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"gift");
+pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"info");
 }else if(roll<0.36){
 enqueue(makeParticipant("test",name,name,null,{dataUrl:generatedAvatar(name)}));
 pushToast(`@${name} começou a seguir! (teste)`,"follow");
@@ -1253,9 +1229,9 @@ const steps=[
 const rules=[
 ["messageCircle","Entrou ou comentou → a faca corta em 32×32 pixels (1024 no total) e no final a foto aparece nítida"],
 ["userPlus","Seguiu → a faca corta mais fino, em 40×40, passa na frente dos comentários e a foto final aparece nítida"],
-["gift","Mandou presente → fura a fila; quanto maior o presente, mais fino o corte (até 144×144 com faca dourada) e a foto final aparece nítida"],
+["users","Chama a galera: quem entrar, comentar ou seguir aparece na tela, na ordem da fila"],
 ["heart","Curtidas sobem no contador e enchem a tela de corações"],
-["scissors","Sem ninguém comentando, a tela fica parada na foto de quem comentou por último — a faca só se mexe quando alguém comenta, segue ou manda presente"]];
+["scissors","Sem ninguém comentando, a tela fica parada na foto de quem comentou por último — a faca só se mexe quando alguém entra, comenta ou segue"]];
 return `<ol class="steps">${steps.map((s)=>
 `<li><p class="st font-display">${esc(s[0])}</p><p class="sb">${esc(s[1])}</p></li>`).join("")}</ol>
 <div><h3 class="rulesTitle font-display">Como o povo participa</h3>
