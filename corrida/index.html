@@ -709,7 +709,11 @@ if(!wasLive||S.connState!=="connected"){wasLive=true;
 setConn("connected",`Conectado na live de @${handle}. Comentou, entrou na corrida!`);}
 if(dados.viewers!==null&&dados.viewers!==undefined){
 S.viewers=dados.viewers;renderHeader();}
-if(first){first=false;}
+/* Primeiro lote ao conectar: descarta o atraso de comentários/
+   presentes, mas aproveita quem entrou (últimas 20 entradas) pra
+   foto de quem já estava na live sair impressa também. */
+if(first){first=false;
+for(const event of (dados.events||[]).filter((e)=>e.kind==="member"||e.kind==="join").slice(-20))handleLiveEvent(event);}
 else for(const event of dados.events||[])handleLiveEvent(event);
 await new Promise((res)=>window.setTimeout(res,1800));
 }else{
