@@ -1,0 +1,1369 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>Jogo do Certificado - Live TikTok</title>
+<meta name="theme-color" content="#12081f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#12081f;--surface:#241238;--surface-alt:#2f1850;
+--text:#fff7ff;--dim:#c9b8e8;--border:#3b2060;--accent:#fe2c55;--cyan:#25f4ee;
+--gold:#ffc531;--cream:#fff8e7;--ink:#241a12;--red:#c8102e}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--bg);color:var(--text);
+font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow:hidden}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;min-height:2.25rem}
+input{font:inherit;color:inherit}
+.font-display{font-family:system-ui,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+font-weight:900;letter-spacing:.01em}
+.cursive{font-family:"Dancing Script","Segoe Script","Brush Script MT",cursive}
+#app{position:relative;height:100dvh;max-width:32rem;margin:0 auto;display:flex;
+flex-direction:column;overflow-x:clip;background:var(--bg);
+padding-bottom:max(env(safe-area-inset-bottom,0px),var(--bottom-padding,0px))}
+#loading{position:absolute;inset:0;z-index:50;display:flex;flex-direction:column;
+align-items:center;justify-content:center;gap:10px;background:var(--bg);
+text-align:center;padding:24px}
+#loading .t{font-size:28px;font-weight:900}
+#loading .c{font-size:16px;color:var(--cyan);font-weight:700}
+#loading .d{font-size:14px;color:var(--dim)}
+svg.ic{flex-shrink:0;display:block}
+@keyframes float-heart{0%{transform:translateY(0) scale(.7) rotate(-6deg);opacity:0}
+15%{opacity:1}100%{transform:translateY(-190px) scale(1.25) rotate(10deg);opacity:0}}
+@keyframes pop-in{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.12);opacity:1}
+100%{transform:scale(1);opacity:1}}
+@keyframes slide-up{from{transform:translateY(14px);opacity:0}to{transform:translateY(0);opacity:1}}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+@keyframes stamp-in{0%{transform:rotate(-14deg) scale(2.4);opacity:0}
+60%{transform:rotate(-14deg) scale(.92);opacity:1}
+100%{transform:rotate(-14deg) scale(1);opacity:1}}
+.animate-pop-in{animation:pop-in .35s ease-out both}
+.animate-slide-up{animation:slide-up .25s ease-out both}
+@media (prefers-reduced-motion:reduce){.animate-pop-in,.animate-slide-up{animation:none}}
+header{display:flex;align-items:center;gap:8px;padding:10px 12px 4px}
+#btnBack{display:flex;width:40px;height:40px;flex-shrink:0;align-items:center;
+justify-content:center;border-radius:14px;background:var(--surface);color:#fff;
+text-decoration:none}
+#pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;
+padding:4px 12px;font-size:12px;line-height:16px;font-weight:700;
+background:var(--surface);color:var(--dim);white-space:nowrap}
+#pill.live{background:var(--accent);color:#fff}
+#pill.teste{background:var(--gold);color:#000}
+#hdrUser{min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+font-size:14px;line-height:20px;font-weight:600;color:var(--dim)}
+.hdrCount{display:inline-flex;align-items:center;gap:4px;font-size:14px;line-height:20px;font-weight:700}
+#hdrLikes{color:var(--accent)}
+#banner{padding:2px 12px 8px;text-align:center}
+#bannerTitle{line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+font-size:clamp(1.4rem,7vw,2.2rem)}
+#bannerTitle.warmup{white-space:normal;font-size:clamp(1.05rem,5.4vw,1.7rem);color:var(--cyan)}
+#bannerTitle .at{color:var(--cyan)}
+#bannerSub{font-size:14px;line-height:20px;font-weight:600;color:var(--dim);
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#bannerSub .gold{color:var(--gold)}
+#progressWrap{margin:8px auto 0;height:8px;width:100%;max-width:28rem;overflow:hidden;
+border-radius:999px;background:var(--surface)}
+#progressBar{height:100%;width:0;border-radius:999px;background:var(--accent);transition:width .2s}
+#progressBar.gold{background:var(--gold)}
+/* Palco: mesa de madeira, máquina de trilhos e o certificado saindo dela */
+#stageFill{position:relative;flex:1;min-height:0;padding:0 12px}
+#stage{position:relative;height:100%;overflow:hidden;border-radius:24px;
+background:
+repeating-linear-gradient(0deg,rgba(0,0,0,.16) 0 2px,transparent 2px 64px),
+repeating-linear-gradient(93deg,rgba(255,220,170,.05) 0 3px,transparent 3px 26px),
+linear-gradient(180deg,#b5722f 0%,#9c5c22 45%,#7c4517 100%);
+box-shadow:0 0 60px rgba(254,44,85,.18),0 0 0 2px var(--border)}
+#stage.golden{box-shadow:0 0 60px rgba(255,197,49,.4),0 0 0 3px var(--gold)}
+#stage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:16%;
+background:linear-gradient(180deg,transparent,rgba(10,4,2,.55));pointer-events:none}
+.rod{position:absolute;top:3%;bottom:9%;width:12px;border-radius:6px;z-index:6;
+background:linear-gradient(90deg,#5b6068,#d7dde6 35%,#f4f7fb 50%,#8a919c 72%,#454a52);
+box-shadow:2px 3px 8px rgba(0,0,0,.45)}
+.rod.left{left:1.8%}.rod.right{right:1.8%}
+.rod::before,.rod::after{content:"";position:absolute;left:50%;transform:translateX(-50%);
+width:30px;height:34px;border-radius:6px;
+background:linear-gradient(180deg,#7d848f,#4a4f58);
+box-shadow:inset 0 2px 3px rgba(255,255,255,.35),0 3px 6px rgba(0,0,0,.4)}
+.rod::before{top:-6px}.rod::after{bottom:-6px}
+#topBar{position:absolute;top:3.2%;left:9%;right:9%;height:10px;border-radius:5px;z-index:6;
+background:linear-gradient(180deg,#e8edf4,#79818d 60%,#4a4f58);
+box-shadow:0 3px 7px rgba(0,0,0,.45)}
+#paperWrap{position:absolute;inset:0;z-index:4;display:flex;flex-direction:column;
+align-items:center;padding:5.5% 0 3%}
+#sheetPaper{position:relative;flex:1;min-height:0;width:min(87%,26rem);
+background:linear-gradient(180deg,#ffffff,#fffdf6 70%,#fdf6e3);
+border-radius:4px;padding:3.8%;
+box-shadow:0 16px 26px rgba(0,0,0,.45)}
+#sheetPaper.feeding{animation:paper-feed .55s ease-out}
+@keyframes paper-feed{from{transform:translateY(4.5%)}to{transform:translateY(0)}}
+@media (prefers-reduced-motion:reduce){#sheetPaper.feeding{animation:none}}
+#certGrid{height:100%;display:grid;grid-template-columns:1fr 1fr;
+grid-template-rows:1fr 1fr;gap:3.2% 3.8%}
+.slot{position:relative;min-height:0;min-width:0}
+/* Onde ainda não imprimiu é só papel limpo, branco: sem rascunho,
+   sem moldura fantasma do próximo certificado. */
+/* Presente maior que uma rosa: um certificado só, grande, bem no meio */
+#bigSlot{position:absolute;inset:3.8%;z-index:2}
+.slot.big .slotPhotoZone{width:min(82%,46dvh)}
+.slot.big .slotHearts{width:15%;bottom:19%}
+.slot.big .slotFrame{border-width:3.5px}
+.slotCard{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;
+clip-path:inset(0 0 calc((1 - var(--reveal,0))*100%) 0);
+container-type:inline-size;color:var(--ink)}
+.slot.filled .slotCard{opacity:1}
+.slotFrame{position:relative;flex:1;min-height:0;border:2.5px solid #1d1710;
+padding:4% 4% 3%;display:flex;flex-direction:column;align-items:center;
+background:radial-gradient(90% 70% at 50% 38%,rgba(255,214,150,.35),transparent 70%)}
+.slot.follow .slotFrame{border-color:#0e7c74;box-shadow:inset 0 0 0 2px #7fd8cf}
+.slot.gift .slotFrame{border-color:#8a5a00;box-shadow:inset 0 0 0 2.5px var(--gold)}
+.slotPhotoZone{position:relative;width:min(74%,20dvh);aspect-ratio:1;margin-top:2%}
+.slotPhoto{position:absolute;inset:9%;width:82%;height:82%;object-fit:cover;
+border-radius:50%;background:#ddd;display:block;box-shadow:0 3px 10px rgba(0,0,0,.3)}
+.deco{position:absolute;pointer-events:none}
+.slotHearts{position:absolute;left:4%;bottom:17%;width:19%;opacity:.9}
+.slotThank{margin-top:auto;width:100%;display:flex;flex-direction:column;
+align-items:center;line-height:1.05}
+.slotThankYou{font-size:13cqi;font-weight:700;color:var(--red)}
+.slotNameLine{display:flex;align-items:baseline;gap:.3em;max-width:100%;
+overflow:hidden;white-space:nowrap}
+.slotName{font-size:8.6cqi;font-weight:800;color:var(--ink);
+overflow:hidden;text-overflow:ellipsis}
+.miniHeart{color:#e56b8c;font-size:7cqi}
+.slotStamp{position:absolute;right:3%;bottom:26%;transform:rotate(-14deg);
+border:2.5px solid var(--red);color:var(--red);border-radius:5px;
+padding:.05em .45em;font-weight:900;font-size:9cqi;letter-spacing:.05em;
+background:rgba(255,240,235,.78);display:none}
+.slotStamp.show{display:block}
+.slotStamp.stampAnim{animation:stamp-in .45s ease-out both}
+.slotStamp.follow{border-color:#0e7c74;color:#0e7c74;
+background:rgba(230,255,250,.85);font-size:6.8cqi}
+.slotStamp.golden{border-color:#8a5a00;color:#8a5a00;background:rgba(255,244,200,.92)}
+.slotHug{flex-shrink:0;text-align:center;font-size:6.3cqi;font-weight:700;
+color:var(--red);line-height:1.15;padding-top:2%;
+overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#gantry.home{transition:top .7s ease}
+#gantry{position:absolute;left:2%;right:2%;height:9px;border-radius:5px;z-index:7;
+background:linear-gradient(180deg,#eef2f8,#79818d 60%,#454a52);
+box-shadow:0 3px 8px rgba(0,0,0,.5);pointer-events:none}
+#carriage{position:absolute;top:50%;transform:translate(-50%,-50%);width:52px;height:30px;
+border-radius:7px;background:linear-gradient(180deg,#3c4149,#14171c);
+box-shadow:inset 0 2px 3px rgba(255,255,255,.3),0 4px 9px rgba(0,0,0,.55)}
+#carriage::after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);
+border:5px solid transparent;border-top:7px solid #14171c}
+#carriage .led{position:absolute;top:6px;right:7px;width:7px;height:7px;border-radius:50%;
+background:#3ddc84}
+#stage.printing #carriage .led{animation:blink .45s ease-in-out infinite}
+#curl{position:relative;z-index:5;width:min(87%,26rem);flex-shrink:0}
+#roll{height:26px;border-radius:0 0 50% 50%/0 0 100% 100%;
+background:linear-gradient(180deg,#f3e5c6,#fff8e7 38%,#e8d5ae 78%,#c9ab74);
+box-shadow:0 14px 20px rgba(0,0,0,.45)}
+#hearts{position:absolute;inset:0;pointer-events:none;z-index:10}
+#hearts svg{position:absolute;bottom:24px;color:var(--accent)}
+#toasts{position:absolute;left:0;right:0;top:12px;z-index:20;display:flex;
+flex-direction:column;align-items:center;gap:6px;padding:0 12px;pointer-events:none}
+.toast{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+border-radius:999px;padding:6px 16px;font-size:14px;line-height:20px;font-weight:900;
+box-shadow:0 10px 15px rgba(0,0,0,.3);background:#fff;color:#000}
+.toast.gift{background:var(--gold)}
+.toast.follow{background:var(--cyan)}
+#queueShelf{display:none}
+#queueRow{display:flex;min-height:44px;align-items:center;gap:8px;overflow-x:auto;
+padding-bottom:4px;scrollbar-width:none}
+#queueRow::-webkit-scrollbar,#shelfRow::-webkit-scrollbar{display:none}
+#queueLabel{flex-shrink:0;font-size:12px;line-height:16px;font-weight:900;
+letter-spacing:.025em;color:var(--dim)}
+#queueEmpty{font-size:14px;line-height:20px;color:var(--dim);white-space:nowrap}
+.chip{display:inline-flex;flex-shrink:0;align-items:center;gap:6px;border-radius:999px;
+padding:4px 10px 4px 4px;font-size:12px;line-height:16px;font-weight:700;
+background:var(--surface);color:var(--text);white-space:nowrap}
+.chip.gift{background:var(--gold);color:#000}
+.chip img{width:24px;height:24px;border-radius:999px;object-fit:cover}
+.chip .ini{display:flex;width:24px;height:24px;align-items:center;justify-content:center;
+border-radius:999px;background:var(--surface-alt);font-size:10px}
+#shelfRow{display:flex;align-items:center;gap:6px;overflow-x:auto;padding-bottom:4px;
+scrollbar-width:none}
+#shelfRow img{width:36px;height:44px;flex-shrink:0;border-radius:4px;object-fit:cover;
+background:var(--cream);box-shadow:0 0 0 1px var(--border)}
+#shelfRow img.golden{box-shadow:0 0 0 2px var(--gold)}
+#shelfCount{flex-shrink:0;font-size:12px;line-height:16px;font-weight:600;color:var(--dim)}
+#connDetail{margin:0 12px 4px;border-radius:16px;padding:8px 12px;font-size:14px;
+line-height:20px;font-weight:600;background:var(--surface);color:var(--dim)}
+#connDetail.error{background:#450a0a;color:#fecaca}
+nav#controls{display:flex;align-items:stretch;gap:5px;padding:4px 12px 12px}
+.bigBtn{display:flex;min-width:0;flex-direction:column;align-items:center;justify-content:center;
+gap:4px;border-radius:16px;padding:8px 4px;font-size:13px;line-height:1.25;text-align:center}
+#btnConnect{flex:1.5;background:var(--accent);color:#fff;
+box-shadow:0 6px 24px rgba(254,44,85,.45)}
+#btnConnect.disconnect{background:var(--surface-alt);box-shadow:none}
+#btnTest{flex:1;background:var(--cyan);color:#000}
+#btnTest.on{background:var(--gold)}
+.iconBtn{display:flex;flex-shrink:0;align-items:center;justify-content:center;
+border-radius:16px;background:var(--surface);padding:0 7px;color:#fff;
+text-decoration:none;min-height:2.25rem}
+#btnShow{position:absolute;bottom:16px;right:16px;z-index:30;display:flex;width:44px;
+height:44px;align-items:center;justify-content:center;border-radius:999px;
+background:rgba(0,0,0,.45);color:#fff;backdrop-filter:blur(8px)}
+[hidden]{display:none!important}
+#sheetWrap{position:absolute;inset:0;z-index:40;display:flex;align-items:flex-end;
+background:rgba(0,0,0,.6)}
+#sheet{max-height:86dvh;width:100%;overflow-y:auto;border-radius:24px 24px 0 0;
+background:var(--surface);padding:20px;padding-bottom:calc(20px + env(safe-area-inset-bottom))}
+#sheetHead{margin-bottom:12px;display:flex;align-items:center;justify-content:space-between}
+#sheetTitle{font-size:18px;line-height:28px}
+#btnCloseSheet{display:flex;width:40px;height:40px;align-items:center;justify-content:center;
+border-radius:999px;background:var(--surface-alt);color:#fff}
+.sheetBody{display:flex;flex-direction:column;gap:16px}
+.fieldLabel{margin-bottom:4px;display:block;font-weight:700}
+#userWrap{display:flex;align-items:center;gap:8px;border-radius:16px;
+background:var(--surface-alt);padding:0 16px}
+#userWrap .at{color:var(--cyan)}
+#tiktok-user{width:100%;background:transparent;border:0;outline:none;padding:12px 0;
+font-weight:700;min-height:2.25rem}
+#tiktok-user::placeholder{color:var(--dim)}
+.hint{margin-top:4px;font-size:14px;line-height:20px;color:var(--dim)}
+.hint0{font-size:14px;line-height:20px;color:var(--dim)}
+#speedLabel{margin-bottom:4px;display:flex;justify-content:space-between;font-weight:700}
+#speedVal{color:var(--cyan)}
+#speed,.volRange{width:100%;accent-color:#fe2c55;min-height:2.25rem}
+.volLabel{margin-bottom:4px;display:flex;justify-content:space-between;font-weight:700}
+.volVal{color:var(--cyan)}
+.toggle{display:flex;cursor:pointer;align-items:center;justify-content:space-between;
+gap:12px;border-radius:16px;background:var(--surface-alt);padding:12px 16px}
+.toggle .tl{display:block;font-weight:700}
+.toggle .th{display:block;font-size:14px;line-height:20px;color:var(--dim)}
+.toggle input{width:28px;height:28px;flex-shrink:0;accent-color:#fe2c55}
+.manualBox{border-radius:16px;background:var(--surface-alt);padding:16px}
+.manualBox .mt{font-weight:700}
+.manualBox .mh{margin-bottom:8px;font-size:14px;line-height:20px;color:var(--dim)}
+.manualRow{display:flex;gap:8px}
+#manualName{min-width:0;flex:1;border:0;outline:none;border-radius:12px;
+background:var(--surface);padding:8px 12px;font-weight:700;min-height:2.25rem}
+#manualName::placeholder{color:var(--dim)}
+#btnManual{display:flex;align-items:center;gap:6px;border-radius:12px;
+background:var(--cyan);padding:0 16px;font-weight:900;color:#000}
+#uploadLabel{margin-top:12px;display:flex;cursor:pointer;align-items:center;
+justify-content:center;gap:8px;border-radius:12px;background:var(--surface);
+padding:12px 16px;font-weight:700;min-height:2.25rem}
+#uploadLabel input{display:none}
+ol.steps{display:flex;flex-direction:column;gap:12px;list-style:none}
+ol.steps li{border-radius:16px;background:var(--surface-alt);padding:16px}
+ol.steps .st{font-size:14px;line-height:20px;color:var(--cyan)}
+ol.steps .sb{margin-top:4px;font-size:14px;line-height:1.625}
+h3.rulesTitle{margin-bottom:8px;font-size:14px;line-height:20px}
+ul.rules{display:flex;flex-direction:column;gap:8px;list-style:none}
+ul.rules li{display:flex;align-items:flex-start;gap:10px;font-size:14px;line-height:1.625}
+ul.rules .ri{margin-top:2px;flex-shrink:0;color:var(--accent)}
+.antes{border-radius:16px;background:var(--surface-alt);padding:16px;
+font-size:14px;line-height:1.625}
+.antes .at2{margin-bottom:4px;font-size:14px;line-height:20px;color:var(--gold)}
+.antes ul{list-style:disc;padding-left:20px}
+.antes li+li{margin-top:4px}
+.soundNote{display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;color:var(--dim)}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="loading"><p class="t">Jogo do Certificado</p><p class="c">Carregando o jogo…</p>
+<p class="d">Se demorar, confere a internet e abre de novo.</p></div>
+<header>
+<a id="btnBack" href="../" aria-label="Voltar pra galeria de jogos"></a>
+<span id="pill"></span>
+<span id="hdrUser"></span>
+<span id="hdrViewers" class="hdrCount" hidden></span>
+<span id="hdrLikes" class="hdrCount"></span>
+</header>
+<div id="banner" aria-live="polite">
+<p id="bannerTitle" class="font-display"></p>
+<p id="bannerSub"></p>
+<div id="progressWrap" aria-hidden="true"><div id="progressBar"></div></div>
+</div>
+<div id="stageFill"><div id="stage">
+<div class="rod left" aria-hidden="true"></div>
+<div class="rod right" aria-hidden="true"></div>
+<div id="topBar" aria-hidden="true"></div>
+<div id="paperWrap">
+<div id="sheetPaper"><div id="certGrid"></div><div id="bigSlot" class="slot big" hidden></div></div>
+<div id="curl" aria-hidden="true"><div id="roll"></div></div>
+</div>
+<div id="gantry" aria-hidden="true"><div id="carriage"><span class="led"></span></div></div>
+<div id="hearts"></div>
+<div id="toasts"></div>
+</div></div>
+<div id="queueShelf">
+<div id="shelfRow" aria-label="Certificados já impressos" hidden></div>
+</div>
+<p id="connDetail" role="status" hidden></p>
+<nav id="controls" aria-label="Controles do jogo"></nav>
+<button id="btnShow" type="button" aria-label="Mostrar controles" hidden></button>
+<div id="sheetWrap" role="dialog" aria-modal="true" hidden>
+<div id="sheet" class="animate-slide-up">
+<div id="sheetHead"><h2 id="sheetTitle" class="font-display"></h2>
+<button id="btnCloseSheet" type="button" aria-label="Fechar"></button></div>
+<div id="settingsBody" class="sheetBody">
+<div>
+<label for="tiktok-user" class="fieldLabel">Teu @ do TikTok</label>
+<div id="userWrap"><span class="at font-display">@</span>
+<input id="tiktok-user" placeholder="teu.usuario" autocapitalize="none"
+autocorrect="off" maxlength="30"></div>
+<p class="hint">Só o @, sem senha e sem chave. Pode ser o teu @ (pra tua live) ou o @ de
+qualquer pessoa que esteja ao vivo numa live pública, pra testar: o jogo lê
+os comentários e presentes daquela live enquanto ela estiver no ar. Pra tua
+própria live, volta pro teu @.</p>
+</div>
+<div>
+<label for="speed" id="speedLabel"><span>Velocidade da máquina</span><span id="speedVal"></span></label>
+<input id="speed" type="range" min="1" max="10" step="1">
+<p class="hint0">Com fila grande o jogo acelera sozinho pra ninguém esperar demais.</p>
+</div>
+<div>
+<label for="musicVol" class="volLabel"><span>Volume da música de fundo</span><span id="musicVolVal" class="volVal"></span></label>
+<input id="musicVol" class="volRange" type="range" min="0" max="100" step="5">
+<p class="hint0">Musiquinha original do jogo, em loop contínuo sem perceber o reinício. Começa no primeiro toque na tela; em 0 ela some.</p>
+</div>
+<div>
+<label for="gameVol" class="volLabel"><span>Volume do som do jogo</span><span id="gameVolVal" class="volVal"></span></label>
+<input id="gameVol" class="volRange" type="range" min="0" max="100" step="5">
+<p class="hint0">Motorzinho da máquina, carimbo e comemoração.</p>
+</div>
+<label class="toggle"><span><span class="tl">Entrada na live entra na fila</span>
+<span class="th">Quem entrar já ganha o certificado normal, com foto e nome, sem precisar comentar</span></span>
+<input id="optJoin" type="checkbox" aria-label="Entrada na live entra na fila"></label>
+<label class="toggle"><span><span class="tl">Comentário entra na fila</span>
+<span class="th">Quem comentar e ainda não saiu no papel ganha o certificado normal, com foto e nome</span></span>
+<input id="optChat" type="checkbox" aria-label="Comentário entra na fila"></label>
+<label class="toggle"><span><span class="tl">Follow entra na fila</span>
+<span class="th">Quem seguir ganha certificado com destaque e carimbo de seguidor</span></span>
+<input id="optFollow" type="checkbox" aria-label="Follow entra na fila"></label>
+<label class="toggle"><span><span class="tl">Som da máquina</span>
+<span class="th">Motorzinho imprimindo, carimbo e comemoração quando sai</span></span>
+<input id="optSom" type="checkbox" aria-label="Som da máquina"></label>
+<div class="manualBox">
+<p class="mt">Colocar alguém na fila na mão</p>
+<p class="mh">Viu um nome no chat e quer chamar a pessoa? Digita o @ dela aqui (certificado normal).</p>
+<div class="manualRow">
+<input id="manualName" placeholder="@da.pessoa"
+aria-label="@ da pessoa para colocar na fila" autocapitalize="none" autocorrect="off">
+<button id="btnManual" type="button"></button>
+</div>
+<label id="uploadLabel"><span id="uploadIcon"></span>Imprimir certificado de uma foto da galeria
+<input id="uploadFile" type="file" accept="image/*"
+aria-label="Escolher foto da galeria para o certificado"></label>
+</div>
+</div>
+<div id="helpBody" class="sheetBody" hidden></div>
+</div>
+</div>
+</div>
+<script>
+"use strict";
+/* Mesmo padrão dos outros jogos da galeria: quem entra na sala da live é
+   a ponte do notebook; o endereço dela fica no config.js da galeria
+   (window.PONTE_URL). Aqui a página busca esse arquivo quando está na
+   galeria (../config.js) e, fora dela, usa o endereço reserva. */
+const $=(id)=>document.getElementById(id);
+const esc=(s)=>String(s).replace(/[&<>"']/g,(c)=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+/* Ícones Lucide, os mesmos dos outros jogos */
+const ICONS={
+radio:'<path d="M4.9 19.1C1 15.2 1 8.8 4.9 4.9"/><path d="M7.8 16.2c-2.3-2.3-2.3-6.1 0-8.5"/><circle cx="12" cy="12" r="2"/><path d="M16.2 7.8c2.3 2.3 2.3 6.1 0 8.5"/><path d="M19.1 4.9C23 8.8 23 15.1 19.1 19"/>',
+users:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+heart:'<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+gift:'<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+play:'<polygon points="6 3 20 12 6 21 6 3"/>',
+square:'<rect width="18" height="18" x="3" y="3" rx="2"/>',
+settings2:'<path d="M20 7h-9"/><path d="M14 17H5"/><circle cx="17" cy="17" r="3"/><circle cx="7" cy="7" r="3"/>',
+circleHelp:'<circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/>',
+maximize:'<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>',
+eyeOff:'<path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696 10.747 10.747 0 0 1-1.444 2.49"/><path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/><path d="M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143"/><path d="m2 2 20 20"/>',
+eye:'<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+x:'<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+userPlus:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" x2="19" y1="8" y2="14"/><line x1="22" x2="16" y1="11" y2="11"/>',
+imagePlus:'<path d="M16 5h6"/><path d="M19 2v6"/><path d="M21 11.5V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h7.5"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/><circle cx="9" cy="9" r="2"/>',
+messageCircle:'<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+award:'<circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/>',
+arrowLeft:'<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+volume2:'<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+volumeX:'<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/><line x1="22" x2="16" y1="9" y2="15"/><line x1="16" x2="22" y1="9" y2="15"/>'};
+function icon(name,size,extra){
+return `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" ${extra||""}>${ICONS[name]}</svg>`;}
+/* Regras do certificado: entrada na live ou comentário = normal
+   (uma vez por pessoa na sessão, sem duplicar), follow = com destaque
+   (carimbo de seguidor, passa na frente dos comentários), presente =
+   VIP e fura a fila. Presente grande (>=100 moedas) doura a máquina. */
+function certKindFor(trigger){
+if(trigger==="gift"||trigger==="upload")return "gift";
+if(trigger==="follow")return "follow";
+return "normal";}
+function kindText(kind,big){
+if(big)return "certificado VIP grande";
+if(kind==="gift")return "certificado VIP";
+if(kind==="follow")return "certificado com destaque";
+return "certificado";}
+function priorityFor(trigger,coins){
+if(trigger==="gift")return 100+Math.min(900,coins);
+if(trigger==="follow")return 50;
+if(trigger==="manual"||trigger==="upload")return 60;
+return 10;}
+function triggerText(p){
+switch(p.trigger){
+case "gift":return `mandou ${p.giftName||"presente"}${p.repeatCount>1?` ×${p.repeatCount}`:""}`;
+case "follow":return "começou a seguir";
+case "join":return "entrou na live";
+case "chat":return "comentou na live";
+case "upload":return "foto escolhida";
+case "warmup":return "aquecendo a máquina…";
+default:return "entrou na fila";}}
+/* Sons sintetizados da máquina (WebAudio, sem arquivo) */
+class SoundBox{
+constructor(){this.ctx=null;this.lastTick=0;this.step=0;
+this.musicVol=25;this.gameVol=80;this.musicTimer=null;
+this.nextStepTime=0;this.stepIndex=0;}
+unlock(){if(!this.ctx){try{this.ctx=new AudioContext();}catch(e){this.ctx=null;}
+if(this.ctx){
+this.gameGain=this.ctx.createGain();this.gameGain.connect(this.ctx.destination);
+this.musicGain=this.ctx.createGain();this.musicGain.connect(this.ctx.destination);
+this.musicBus=this.ctx.createGain();this.musicBus.connect(this.musicGain);
+/* Ecozinho suave pra musiquinha respirar e o loop não ter emenda */
+const delay=this.ctx.createDelay(1);delay.delayTime.value=0.395;
+const fb=this.ctx.createGain();fb.gain.value=0.32;
+const damp=this.ctx.createBiquadFilter();damp.type="lowpass";damp.frequency.value=1600;
+const wet=this.ctx.createGain();wet.gain.value=0.16;
+this.musicBus.connect(delay);delay.connect(damp);damp.connect(fb);
+fb.connect(delay);damp.connect(wet);wet.connect(this.musicGain);
+this.setVolumes(this.musicVol,this.gameVol);}}
+if(this.ctx){this.ctx.resume().catch(()=>undefined);this.startMusic();}}
+out(){return this.gameGain||this.ctx.destination;}
+setVolumes(music,game){this.musicVol=music;this.gameVol=game;
+if(!this.ctx)return;const t=this.ctx.currentTime;
+this.musicGain.gain.setTargetAtTime(Math.pow(music/100,1.35)*0.85,t,0.05);
+this.gameGain.gain.setTargetAtTime(Math.pow(game/100,1.2),t,0.05);}
+noise(dur,from,to,vol){
+const ctx=this.ctx;if(!ctx)return;
+const buffer=ctx.createBuffer(1,Math.max(1,ctx.sampleRate*dur),ctx.sampleRate);
+const data=buffer.getChannelData(0);
+for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
+const source=ctx.createBufferSource();source.buffer=buffer;
+const filter=ctx.createBiquadFilter();filter.type="bandpass";filter.Q.value=0.8;
+filter.frequency.setValueAtTime(from,ctx.currentTime);
+filter.frequency.exponentialRampToValueAtTime(to,ctx.currentTime+dur);
+const gain=ctx.createGain();gain.gain.setValueAtTime(vol,ctx.currentTime);
+gain.gain.exponentialRampToValueAtTime(0.001,ctx.currentTime+dur);
+source.connect(filter).connect(gain).connect(this.out());source.start();}
+/* Musiquinha de fundo original, feita no aparelho: progressão suave
+   de 4 acordes com arpejo de caixinha de música, agendada em fluxo
+   contínuo — não tem reinício perceptível, é um loop só. */
+musicTone(midi,t,dur,vol,type,attack,dest){
+const ctx=this.ctx,osc=ctx.createOscillator();osc.type=type;
+osc.frequency.value=440*Math.pow(2,(midi-69)/12);
+const gain=ctx.createGain();
+gain.gain.setValueAtTime(0.0001,t);
+gain.gain.exponentialRampToValueAtTime(vol,t+attack);
+gain.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+osc.connect(gain).connect(dest||this.musicBus);
+osc.start(t);osc.stop(t+dur+0.05);}
+scheduleStep(step,t){
+const chords=[
+{root:48,tones:[60,64,67,71]},{root:43,tones:[59,62,67,71]},
+{root:45,tones:[57,60,64,67]},{root:41,tones:[57,60,65,69]}];
+const chord=chords[Math.floor(step/8)%4],pos=step%8,barDur=8*0.395;
+if(pos===0){
+for(const tone of chord.tones)
+this.musicTone(tone,t,barDur+0.9,0.03,"triangle",0.9,this.musicGain);
+this.musicTone(chord.root+12,t,1.5,0.09,"sine",0.02,this.musicGain);}
+if(pos===4)this.musicTone(chord.root+19,t,1.2,0.05,"sine",0.02,this.musicGain);
+const arp=[0,1,2,3,2,1,2,3][pos];
+const note=chord.tones[arp]+12;
+this.musicTone(note,t,0.85,pos===0?0.06:0.045,"sine",0.005);
+this.musicTone(note+12,t,0.5,0.01,"sine",0.005);
+const melody={0:76,3:79,6:76,8:74,11:79,14:71,16:72,19:76,22:69,24:77,27:76,30:72};
+if(melody[step])this.musicTone(melody[step],t,1.5,0.055,"triangle",0.01);}
+startMusic(){
+if(!this.ctx||this.musicTimer)return;
+this.stepIndex=0;this.nextStepTime=this.ctx.currentTime+0.08;
+const schedule=()=>{
+if(!this.ctx)return;
+if(this.nextStepTime<this.ctx.currentTime-0.1)
+this.nextStepTime=this.ctx.currentTime+0.05;
+while(this.nextStepTime<this.ctx.currentTime+0.35){
+this.scheduleStep(this.stepIndex,this.nextStepTime);
+this.stepIndex=(this.stepIndex+1)%32;
+this.nextStepTime+=0.395;}};
+schedule();
+this.musicTimer=window.setInterval(schedule,100);}
+/* Som próprio do Certificado: motor de passo da máquina de trilhos —
+   zumbidinho em dois tons alternando a cada passada do cabeçote, com o
+   ventinho do cooler por baixo. Nada de varredura de impressora comum. */
+tick(){if(!this.ctx)return;const now=performance.now();
+if(now-this.lastTick<190)return;this.lastTick=now;
+this.step+=1;
+const ctx=this.ctx,t=ctx.currentTime,dur=0.17;
+const base=this.step%2?196:262;
+const osc=ctx.createOscillator();osc.type="triangle";
+osc.frequency.setValueAtTime(base,t);
+osc.frequency.linearRampToValueAtTime(base*1.335,t+dur*0.6);
+osc.frequency.linearRampToValueAtTime(base,t+dur);
+const gain=ctx.createGain();gain.gain.setValueAtTime(0.0001,t);
+gain.gain.exponentialRampToValueAtTime(0.05,t+0.025);
+gain.gain.exponentialRampToValueAtTime(0.001,t+dur);
+osc.connect(gain).connect(this.out());
+osc.start(t);osc.stop(t+dur+0.02);
+this.noise(0.16,700,520,0.02);}
+stamp(){if(!this.ctx)return;
+const ctx=this.ctx,t=ctx.currentTime;
+const osc=ctx.createOscillator();osc.type="sine";
+osc.frequency.setValueAtTime(140,t);
+osc.frequency.exponentialRampToValueAtTime(55,t+0.16);
+const gain=ctx.createGain();gain.gain.setValueAtTime(0.32,t);
+gain.gain.exponentialRampToValueAtTime(0.001,t+0.2);
+osc.connect(gain).connect(this.out());
+osc.start(t);osc.stop(t+0.22);
+this.noise(0.08,900,300,0.1);}
+done(withStamp){if(!this.ctx)return;
+this.noise(0.35,1500,500,0.08);
+if(withStamp)window.setTimeout(()=>this.stamp(),260);
+const ctx=this.ctx;
+[1318.51,1760].forEach((freq,i)=>{
+const osc=ctx.createOscillator();osc.type="sine";osc.frequency.value=freq;
+const gain=ctx.createGain();const start=ctx.currentTime+0.4+i*0.13;
+gain.gain.setValueAtTime(0.0001,start);
+gain.gain.exponentialRampToValueAtTime(0.15,start+0.015);
+gain.gain.exponentialRampToValueAtTime(0.001,start+0.45);
+osc.connect(gain).connect(this.out());osc.start(start);osc.stop(start+0.5);});}
+ding(){if(!this.ctx)return;this.stamp();const ctx=this.ctx;
+[987.77,1318.51].forEach((freq,i)=>{
+const osc=ctx.createOscillator();osc.type="sine";osc.frequency.value=freq;
+const gain=ctx.createGain();const start=ctx.currentTime+0.12+i*0.1;
+gain.gain.setValueAtTime(0.0001,start);
+gain.gain.exponentialRampToValueAtTime(0.18,start+0.02);
+gain.gain.exponentialRampToValueAtTime(0.001,start+0.4);
+osc.connect(gain).connect(this.out());osc.start(start);osc.stop(start+0.45);});}}
+/* Arte desenhada no aparelho: aquecimento, teste e foto que não carregou */
+function hashSeed(text){let h=2166136261;
+for(let i=0;i<text.length;i++){h^=text.charCodeAt(i);h=Math.imul(h,16777619);}
+return Math.abs(h);}
+function rng(seed){let state=seed||1;
+return ()=>{state=(Math.imul(state,1103515245)+12345)&0x7fffffff;
+return state/0x7fffffff;};}
+const PALETTES=[
+["#fe2c55","#ff7a59","#ffd166"],["#25f4ee","#4361ee","#b5179e"],
+["#ffc531","#ff7b00","#d90429"],["#80ed99","#22577a","#38a3a5"],
+["#f72585","#7209b7","#4cc9f0"],["#ffb703","#fb8500","#023047"],
+["#06d6a0","#118ab2","#073b4c"],["#ef476f","#ffd166","#06d6a0"]];
+function makeCanvas(w,h){const canvas=document.createElement("canvas");
+canvas.width=w;canvas.height=h||w;
+const ctx=canvas.getContext("2d");
+if(!ctx)throw new Error("canvas 2d unavailable");
+return [canvas,ctx];}
+function generatedAvatar(name){
+const size=400,[canvas,ctx]=makeCanvas(size);
+const rand=rng(hashSeed(name.toLowerCase()));
+const palette=PALETTES[hashSeed(name)%PALETTES.length]||PALETTES[0];
+const grad=ctx.createLinearGradient(0,0,size,size);
+grad.addColorStop(0,palette[0]);grad.addColorStop(1,palette[1]);
+ctx.fillStyle=grad;ctx.fillRect(0,0,size,size);
+for(let i=0;i<42;i++){
+ctx.fillStyle=[palette[2],"#ffffff",palette[0]][i%3]||"#fff";
+ctx.globalAlpha=0.25+rand()*0.5;
+const x=rand()*size,y=rand()*size,r=6+rand()*26;
+if(i%3===0){ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+else if(i%3===1){ctx.save();ctx.translate(x,y);ctx.rotate(rand()*Math.PI);
+ctx.fillRect(-r,-r/3,r*2,(r*2)/3);ctx.restore();}
+else{ctx.beginPath();ctx.moveTo(x,y-r);ctx.lineTo(x+r,y+r);
+ctx.lineTo(x-r,y+r);ctx.closePath();ctx.fill();}}
+ctx.globalAlpha=1;
+ctx.fillStyle="rgba(255,255,255,0.92)";
+ctx.beginPath();ctx.arc(size/2,size/2,size*0.3,0,Math.PI*2);ctx.fill();
+ctx.fillStyle=palette[1];
+ctx.font=`900 ${size*0.36}px system-ui, sans-serif`;
+ctx.textAlign="center";ctx.textBaseline="middle";
+const initial=((name.replace(/^@/,"").trim()[0])||"?").toUpperCase();
+ctx.fillText(initial,size/2,size/2+size*0.02);
+return canvas.toDataURL("image/png");}
+/* Enfeites do certificado, no estilo da referência: lanternas chinesas
+   vermelhas no canto, flores vermelhas/verdes em volta da foto e
+   coraçõezinhos. Destaque e VIP ganham mais flores. */
+function lanternSvg(x,y,s){
+return `<g transform="translate(${x} ${y}) scale(${s})">
+<line x1="0" y1="-16" x2="0" y2="-8" stroke="#8a5a00" stroke-width="2"/>
+<rect x="-7" y="-9" width="14" height="5" rx="2" fill="#d9a441"/>
+<ellipse cx="0" cy="4" rx="13" ry="12" fill="#e0231c"/>
+<path d="M-13 4 Q0 -2 13 4 M-12 -3 Q0 -8 12 -3 M-12 11 Q0 16 12 11" fill="none" stroke="#ffb03a" stroke-width="1.6"/>
+<circle cx="0" cy="4" r="3.2" fill="#ffd166"/>
+<rect x="-6" y="15" width="12" height="4" rx="2" fill="#d9a441"/>
+<path d="M-4 19 v7 M0 19 v9 M4 19 v7" stroke="#e0231c" stroke-width="2" stroke-linecap="round"/>
+</g>`;}
+function flowerSvg(x,y,s,petal,center){
+let petals="";
+for(let i=0;i<6;i++){
+const a=i*Math.PI/3;
+petals+=`<ellipse cx="${(Math.cos(a)*9).toFixed(1)}" cy="${(Math.sin(a)*9).toFixed(1)}" rx="8" ry="5.5" fill="${petal}" transform="rotate(${(a*180/Math.PI).toFixed(0)} ${(Math.cos(a)*9).toFixed(1)} ${(Math.sin(a)*9).toFixed(1)})"/>`;}
+return `<g transform="translate(${x} ${y}) scale(${s})">${petals}<circle r="4.6" fill="${center}"/></g>`;}
+function decoSvg(kind){
+const big=kind!=="normal";
+const flowers=
+flowerSvg(168,26,1.15,"#e5383b","#ffd166")+
+flowerSvg(188,62,0.8,"#2a9d3f","#ffe66d")+
+flowerSvg(182,116,1.05,"#e5383b","#ffd166")+
+flowerSvg(24,128,0.75,"#2a9d3f","#ffe66d")+
+flowerSvg(14,86,0.65,"#f4a7b9","#c8102e")+
+(big?flowerSvg(150,150,0.9,"#f4a7b9","#c8102e")+flowerSvg(196,152,0.7,"#e5383b","#ffd166"):"")+
+(kind==="gift"?flowerSvg(38,158,0.85,"#e5383b","#ffd166"):"");
+return `<svg class="deco" style="inset:0;width:100%;height:100%" viewBox="0 0 200 200" aria-hidden="true">
+<path d="M6 60 Q26 40 44 52 M150 168 Q172 150 192 160" fill="none" stroke="#d9c49a" stroke-width="2.4" stroke-linecap="round"/>
+${lanternSvg(34,30,1.05)}${lanternSvg(62,20,0.8)}
+${flowers}</svg>`;}
+const HEARTS_DECO=`<svg viewBox="0 0 60 44" style="width:100%;height:auto;display:block" aria-hidden="true">
+<path d="M30 12c-3-6-14-6-14 2 0 6 8 9 14 14 6-5 14-8 14-14 0-8-11-8-14-2Z" fill="#f2a7bb"/>
+<path d="M24 24c-2.4-4.8-11-4.8-11 1.6 0 4.8 6.4 7.2 11 11.2 4.6-4 11-6.4 11-11.2 0-6.4-8.6-6.4-11-1.6Z" fill="none" stroke="#c8102e" stroke-width="2.2"/>
+</svg>`;
+let PONTE=(window.PONTE_URL||"").replace(/\/+$/,"");
+const PONTE_RESERVA=""; /* na galeria o endereço vem só do ../config.js */
+let ponteCarregada=!!PONTE;
+function carregarPonte(){
+if(ponteCarregada)return Promise.resolve(PONTE);
+return fetch("../config.js",{cache:"no-store"}).then((r)=>{
+if(!r.ok)throw new Error("sem config");
+return r.text();
+}).then((txt)=>{
+const m=txt.match(/PONTE_URL\s*=\s*"(https:[^"]+)"/);
+PONTE=(m?m[1]:PONTE_RESERVA).replace(/\/+$/,"");
+ponteCarregada=true;
+return PONTE;
+}).catch(()=>{PONTE=PONTE_RESERVA;ponteCarregada=true;return PONTE;});}
+const store={
+get(k,d){try{const v=localStorage.getItem(k);return v===null?d:v;}catch(e){return d;}},
+set(k,v){try{localStorage.setItem(k,String(v));}catch(e){}}};
+const S={
+username:store.get("certificado_usuario","railson4m")||"railson4m",
+speed:Math.min(10,Math.max(1,parseInt(store.get("certificado_vel","5"),10)||5)),
+joinEnabled:store.get("certificado_join","1")!=="0",
+chatEnabled:store.get("certificado_chat","1")!=="0",
+followEnabled:store.get("certificado_follow","1")!=="0",
+soundEnabled:store.get("certificado_som","1")!=="0",
+musicVol:Math.min(100,Math.max(0,parseInt(store.get("certificado_vol_musica","25"),10)||0)),
+gameVol:Math.min(100,Math.max(0,parseInt(store.get("certificado_vol_jogo","80"),10)||0)),
+completedTotal:parseInt(store.get("certificado_feitos","0"),10)||0,
+connState:"off",connDetail:"",testMode:false,showControls:true,sheet:"none",
+current:null,shelf:[],likes:0,viewers:null,progress:0,printed:false,waitingNext:false};
+const queueRef=[];let currentRef=null,busy=false;
+const cooldown=new Map(),avatarCache=new Map();
+/* Quem já ganhou o certificado normal nesta sessão (entrou ou
+   comentou): não imprime de novo só porque comentou depois de entrar.
+   Presente e follow continuam valendo e sobem o certificado. */
+const welcomed=new Set();
+let pollGeneration=0,testTimer=null,warmupIndex=0;
+const sound=new SoundBox();
+const engine={phase:"idle",progress:0,startedAt:0,durationMs:6000,
+revealUntil:0,golden:false,img:null,stampShown:false};
+function persistSettings(){
+store.set("certificado_usuario",S.username);
+store.set("certificado_vel",S.speed);
+store.set("certificado_join",S.joinEnabled?"1":"0");
+store.set("certificado_chat",S.chatEnabled?"1":"0");
+store.set("certificado_follow",S.followEnabled?"1":"0");
+store.set("certificado_som",S.soundEnabled?"1":"0");
+store.set("certificado_vol_musica",S.musicVol);
+store.set("certificado_vol_jogo",S.gameVol);}
+function progressPct(){return Math.min(100,Math.round(S.progress*100));}
+function renderHeader(){
+const connected=S.connState==="connected";
+const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
+const pill=$("pill");
+pill.className=connected?"live":S.testMode?"teste":"";
+pill.id="pill";
+const label=connected?"AO VIVO":S.testMode?"TESTE":
+S.connState==="waiting"?"ESPERANDO A LIVE":
+S.connState==="bridge-off"?"PONTE DESLIGADA":
+S.connState==="error"?"NÃO CONECTOU":
+S.connState==="reconnecting"?"RECONECTANDO…":
+connecting?"CONECTANDO…":"PRONTO";
+pill.innerHTML=icon("radio",14)+esc(label);
+$("hdrUser").textContent="@"+S.username.replace(/^@+/,"");
+const v=$("hdrViewers");
+if(S.viewers!==null){v.hidden=false;
+v.setAttribute("aria-label",`${S.viewers} assistindo`);
+v.innerHTML=icon("users",16)+" "+esc(S.viewers);}
+else v.hidden=true;
+const l=$("hdrLikes");
+l.setAttribute("aria-label",`${S.likes} curtidas`);
+l.innerHTML=icon("heart",16,'fill="currentColor"')+" "+esc(S.likes);}
+function renderBanner(){
+const title=$("bannerTitle"),sub=$("bannerSub"),p=S.current;
+if(p){
+if(p.trigger==="warmup"){
+title.className="font-display warmup";
+title.textContent="Entrou na live? Tua foto já sai impressa no papel!";
+}else{
+title.className="font-display";
+title.innerHTML='<span class="at">@</span>'+esc(p.uniqueId);}
+let html;
+if(S.waitingNext)html="esperando a próxima pessoa entrar";
+else if(p.trigger==="warmup")html=esc(triggerText(p));
+else{
+html=esc(triggerText(p))+" · "+
+`<span class="${p.golden?"gold":""}">${kindText(p.kind,p.big)}${p.golden?" · máquina dourada!":""}</span>`;
+html+=S.printed?" · pronto!":` · imprimindo ${progressPct()}%`;}
+sub.innerHTML=html;
+}else{
+title.className="font-display";
+title.innerHTML='<span class="at">Preparando a máquina…</span>';
+sub.innerHTML="";}
+const bar=$("progressBar");
+bar.className=p&&p.golden?"gold":"";bar.id="progressBar";
+bar.style.width=(S.printed?100:progressPct())+"%";
+const stage=$("stage");
+stage.className=(p&&p.golden?"golden":"")+(engine.phase==="printing"?" printing":"");
+stage.id="stage";}
+function renderShelf(){const row=$("shelfRow");row.hidden=true;row.innerHTML="";}
+function renderConn(){
+const el=$("connDetail");
+if(S.connDetail&&S.showControls){
+el.hidden=false;
+el.className=(S.connState==="error"||S.connState==="bridge-off")?"error":"";el.id="connDetail";
+el.textContent=S.connDetail;
+}else el.hidden=true;}
+function renderControls(){
+const nav=$("controls"),show=$("btnShow");
+if(!S.showControls){nav.hidden=true;show.hidden=false;
+show.innerHTML=icon("eye",20);renderConn();return;}
+nav.hidden=false;show.hidden=true;
+const connected=S.connState==="connected";
+const connecting=["checking","resolving","connecting","reconnecting"].includes(S.connState);
+const waiting=S.connState==="waiting";
+const connectBtn=connected||connecting||waiting?
+`<button type="button" id="btnConnect" class="bigBtn font-display disconnect">${icon("square",18)}Desconectar</button>`:
+`<button type="button" id="btnConnect" class="bigBtn font-display">${icon("radio",18)}Conectar na live</button>`;
+nav.innerHTML=connectBtn+
+`<button type="button" id="btnTest" class="bigBtn font-display${S.testMode?" on":""}" aria-pressed="${S.testMode}">${icon(S.testMode?"square":"play",18)}${S.testMode?"Parar teste":"Teste"}</button>`+
+`<button type="button" class="iconBtn" id="btnSettings" aria-label="Ajustes do jogo">${icon("settings2",20)}</button>`+
+`<button type="button" class="iconBtn" id="btnHelp" aria-label="Como fazer a live pelo celular">${icon("circleHelp",20)}</button>`+
+`<button type="button" class="iconBtn" id="btnFullscreen" aria-label="Tela cheia">${icon("maximize",20)}</button>`+
+`<button type="button" class="iconBtn" id="btnHide" aria-label="Ocultar controles para a live">${icon("eyeOff",20)}</button>`;
+$("btnConnect").onclick=()=>{
+if(connected||connecting||waiting)stopConnection();else void connect();};
+$("btnTest").onclick=()=>{if(S.testMode)stopTest();else startTest();};
+$("btnSettings").onclick=()=>openSheet("settings");
+$("btnHelp").onclick=()=>openSheet("help");
+$("btnFullscreen").onclick=toggleFullscreen;
+$("btnHide").onclick=()=>{S.showControls=false;renderControls();};
+renderConn();}
+function renderAll(){renderHeader();renderBanner();renderShelf();renderControls();}
+function pushToast(text,kind){
+const el=document.createElement("p");
+el.className="toast animate-pop-in "+kind;el.textContent=text;
+const box=$("toasts");box.appendChild(el);
+while(box.children.length>3)box.removeChild(box.firstChild);
+window.setTimeout(()=>{if(el.parentNode)el.parentNode.removeChild(el);},4200);}
+function spawnHeart(){
+const box=$("hearts");
+const wrap=document.createElement("span");
+const left=62+Math.random()*30,delay=Math.random()*0.25;
+wrap.innerHTML=icon("heart",26,'fill="currentColor"');
+const svg=wrap.firstChild;
+svg.style.left=left+"%";
+svg.style.animation=`float-heart 2.2s ease-out ${delay}s both`;
+box.appendChild(svg);
+while(box.children.length>15)box.removeChild(box.firstChild);
+window.setTimeout(()=>{if(svg.parentNode)svg.parentNode.removeChild(svg);},2400);}
+function syncQueue(){
+queueRef.sort((a,b)=>b.priority-a.priority||a.enqueuedAt-b.enqueuedAt);}
+/* O papel já vem inteiro na tela e cada parte dele cabe 4 pessoas:
+   certificados pequenos em 2 colunas x 2 linhas, impressos um por um
+   na mesma folha. Encheu a parte, a máquina puxa a próxima. */
+const slots=[];let nextSlot=0,currentSlotEl=null;
+function slotInner(){
+return `<div class="slotCard"><div class="slotFrame">
+<div class="slotPhotoZone"><img class="slotPhoto" alt="">
+<span class="slotDeco"></span></div>
+<span class="slotHearts" aria-hidden="true"></span>
+<div class="slotThank"><span class="slotThankYou cursive">thank you!</span>
+<span class="slotNameLine"><span class="miniHeart">♥</span><span class="slotName"></span><span class="miniHeart">♥</span></span></div>
+<span class="slotStamp font-display"></span>
+</div><p class="slotHug cursive"></p></div>`;}
+function buildSlots(){
+const grid=$("certGrid");grid.innerHTML="";slots.length=0;
+for(let i=0;i<4;i++){
+const slot=document.createElement("div");
+slot.className="slot";slot.style.setProperty("--reveal","0");
+slot.innerHTML=slotInner();
+slot.querySelector(".slotHearts").innerHTML=HEARTS_DECO;
+grid.appendChild(slot);slots.push(slot);}
+const big=$("bigSlot");
+big.innerHTML=slotInner();
+big.querySelector(".slotHearts").innerHTML=HEARTS_DECO;}
+function fillSlot(slot,p,url,stampShown){
+slot.className="slot filled"+(slot.id==="bigSlot"?" big":"")+(p.kind!=="normal"?" "+p.kind:"")+
+(slot===currentSlotEl&&engine.phase==="printing"?" printing":"");
+const img=slot.querySelector(".slotPhoto");
+img.src=url;
+img.alt=p.trigger==="warmup"?"Foto de exemplo no certificado":
+`Foto de @${p.uniqueId} no certificado`;
+slot.querySelector(".slotDeco").innerHTML=decoSvg(p.kind);
+const nome=p.trigger==="warmup"?p.uniqueId:(p.nickname||p.uniqueId);
+slot.querySelector(".slotName").textContent=nome;
+slot.querySelector(".slotHug").textContent=`Big hug and thanks, ${nome}`;
+const stamp=slot.querySelector(".slotStamp");
+if(p.kind!=="normal"&&stampShown){
+stamp.textContent=p.kind==="gift"?"VIP":"SEGUIDOR";
+stamp.className="slotStamp font-display show"+
+(p.kind==="follow"?" follow":p.golden?" golden":"")+" stampAnim";
+}else{stamp.textContent="";stamp.className="slotStamp font-display";}}
+function clearSlots(){
+for(const slot of slots){
+slot.className="slot";slot.style.setProperty("--reveal","0");
+slot.querySelector(".slotPhoto").removeAttribute("src");}}
+function feedSheet(){
+const sheet=$("sheetPaper");
+sheet.classList.remove("feeding");void sheet.offsetWidth;
+sheet.classList.add("feeding");}
+/* Presente grande toma a folha inteira: some a grade dos pequenos e
+   fica só a foto grande, bem no meio do papel. */
+function showBigSlot(){
+clearSlots();
+$("certGrid").hidden=true;
+const big=$("bigSlot");big.hidden=false;
+big.style.setProperty("--reveal",String(engine.progress));
+currentSlotEl=big;nextSlot=slots.length;}
+function hideBigSlot(){
+const big=$("bigSlot");big.hidden=true;big.className="slot big";
+big.style.setProperty("--reveal","0");
+big.querySelector(".slotPhoto").removeAttribute("src");
+$("certGrid").hidden=false;}
+function applyCert(){
+const p=currentRef;if(!p)return;
+if(currentSlotEl)fillSlot(currentSlotEl,p,p.avatarDataUrl,engine.stampShown);
+renderBanner();}
+function enqueue(participant){
+const key=participant.uniqueId.toLowerCase();
+const existing=queueRef.find((p)=>p.uniqueId.toLowerCase()===key);
+if(existing){
+if(participant.priority>existing.priority){
+existing.priority=participant.priority;
+existing.trigger=participant.trigger;
+existing.kind=participant.kind;
+existing.giftName=participant.giftName;
+existing.coins=Math.max(existing.coins,participant.coins);
+existing.repeatCount=participant.repeatCount;
+existing.golden=existing.golden||participant.golden;
+existing.big=existing.big||participant.big;
+if(participant.avatarUrl)existing.avatarUrl=participant.avatarUrl;
+if(participant.avatarDataUrl)existing.avatarDataUrl=participant.avatarDataUrl;}
+syncQueue();return;}
+/* Presente (ou follow, se ainda é normal) de quem já está imprimindo:
+   o certificado sobe na hora, sem imprimir a pessoa duas vezes */
+if(currentRef&&currentRef.uniqueId.toLowerCase()===key&&
+(participant.trigger==="gift"||
+(participant.trigger==="follow"&&currentRef.kind==="normal"))&&
+!S.waitingNext&&
+(engine.phase==="printing"||engine.phase==="reveal")){
+currentRef.trigger=participant.trigger;
+currentRef.kind=participant.kind;
+currentRef.giftName=participant.giftName;
+currentRef.coins=Math.max(currentRef.coins,participant.coins);
+currentRef.repeatCount=participant.repeatCount;
+currentRef.golden=currentRef.golden||participant.golden;
+if(participant.big&&!currentRef.big){
+currentRef.big=true;showBigSlot();}
+if(engine.phase==="reveal"){
+engine.revealUntil=Math.max(engine.revealUntil,performance.now()+1800);
+engine.stampShown=true;}
+S.current={...currentRef};
+applyCert();
+if(S.soundEnabled)sound.ding();
+return;}
+queueRef.push(participant);syncQueue();void pumpQueue();}
+function makeParticipant(trigger,uniqueId,nickname,avatarUrl,extra){
+extra=extra||{};
+const coins=(extra.coins||0)*(extra.repeatCount||1);
+return {
+id:`${uniqueId}-${Date.now()}-${Math.random().toString(36).slice(2,7)}`,
+uniqueId,nickname:nickname||uniqueId,avatarUrl,
+avatarDataUrl:extra.dataUrl||null,trigger,giftName:extra.giftName,coins,
+repeatCount:extra.repeatCount||1,
+kind:certKindFor(trigger),
+big:trigger==="gift"&&coins>1,
+priority:priorityFor(trigger,coins),
+golden:trigger==="gift"&&coins>=100,
+isTest:!!extra.isTest,
+enqueuedAt:Date.now()};}
+function handleLiveEvent(event){
+if(event.kind==="like"){
+S.likes+=event.likeCount||1;renderHeader();spawnHeart();return;}
+if(event.kind==="member"||event.kind==="join"){
+if(event.memberCount){S.viewers=event.memberCount;renderHeader();}
+/* Entrou na live, já reconhece e imprime a foto, igual a um
+   comentário: não precisa comentar pra aparecer no papel. */
+if(!event.uniqueId||!S.joinEnabled)return;
+const joinKey=event.uniqueId.toLowerCase();
+if(joinKey===S.username.replace(/^@+/,"").toLowerCase())return;
+if(welcomed.has(joinKey))return;
+welcomed.add(joinKey);
+cooldown.set(joinKey,Date.now());
+enqueue(makeParticipant("join",event.uniqueId,event.nickname,event.avatarUrl));
+return;}
+if(!event.uniqueId)return;
+const key=event.uniqueId.toLowerCase();
+if(event.kind==="chat"){
+if(!S.chatEnabled)return;
+if(welcomed.has(key))return;
+const last=cooldown.get(key)||0;
+if(Date.now()-last<45000)return;
+welcomed.add(key);
+cooldown.set(key,Date.now());
+enqueue(makeParticipant("chat",event.uniqueId,event.nickname,event.avatarUrl));
+}else if(event.kind==="gift"){
+welcomed.add(key);
+enqueue(makeParticipant("gift",event.uniqueId,event.nickname,event.avatarUrl,{
+giftName:event.giftName||undefined,coins:event.coins||0,
+repeatCount:event.repeatCount||1}));
+pushToast(`@${event.uniqueId} mandou ${event.giftName||"um presente"}${(event.repeatCount||1)>1?` ×${event.repeatCount}`:""}!`,"gift");
+}else if(event.kind==="follow"){
+if(!S.followEnabled)return;
+welcomed.add(key);
+enqueue(makeParticipant("follow",event.uniqueId,event.nickname,event.avatarUrl));
+pushToast(`@${event.uniqueId} começou a seguir!`,"follow");
+}else if(event.kind==="share"){
+pushToast(`@${event.uniqueId} compartilhou a live!`,"info");}}
+function setConn(state,detail){
+S.connState=state;if(detail!==undefined)S.connDetail=detail;
+renderHeader();renderControls();}
+/* Trava de tela acesa: liga ao conectar/testar e volta ao retornar pra aba */
+let wakeLock=null,wantWake=false;
+async function requestWakeLock(){
+try{
+if(wakeLock&&!wakeLock.released)return;
+if(navigator.wakeLock){wakeLock=await navigator.wakeLock.request("screen");
+wakeLock.addEventListener("release",()=>{wakeLock=null;});}
+}catch(e){}}
+document.addEventListener("visibilitychange",()=>{
+if(document.visibilityState==="visible"&&wantWake)void requestWakeLock();});
+function stopConnection(){
+pollGeneration+=1;setConn("off","");
+if(!S.testMode)wantWake=false;}
+/* AO VIVO só com confirmação fresca do /poll: se a confirmação
+   parar (live acabou, ponte caiu, aba dormiu), o selo cai sozinho
+   em vez de ficar mostrando AO VIVO sem live de verdade. */
+let lastLivePollAt=0;
+window.setInterval(()=>{
+if(S.connState==="connected"&&Date.now()-lastLivePollAt>12000)
+setConn("reconnecting","Sem confirmação da live agora. Conferindo de novo…");},2000);
+async function ponteResponde(){
+try{
+const r=await fetch(`${PONTE}/health?ts=${Date.now()}`,
+{cache:"no-store",signal:AbortSignal.timeout(5000)});
+if(!r.ok)return false;
+const j=await r.json();return !!(j&&j.ok);
+}catch(e){return false;}}
+async function connect(){
+sound.unlock();
+const handle=S.username.replace(/^@+/,"").trim();
+if(!handle){
+setConn("error","Escreve teu @ do TikTok nos ajustes primeiro.");
+openSheet("settings");return;}
+S.username=handle;persistSettings();renderHeader();
+welcomed.clear();cooldown.clear();
+stopConnection();
+const generation=pollGeneration;
+setConn("checking","Conferindo a ponte do notebook…");
+await carregarPonte();
+if(pollGeneration!==generation)return;
+if(!PONTE){
+setConn("error","Falta o endereço da ponte no arquivo config.js (passo a passo no README). O Teste já funciona sem ele.");
+return;}
+if(!(await ponteResponde())){
+if(pollGeneration!==generation)return;
+setConn("bridge-off","A ponte do notebook está desligada (ou o endereço mudou). Roda ./ligar.sh no notebook, manda o endereço novo pro Ted e toca em Conectar de novo.");return;}
+if(pollGeneration!==generation)return;
+setConn("resolving",`Ponte ligada ✓. Procurando a live de @${handle}…`);
+wantWake=true;void requestWakeLock();
+let failures=0,cursor=0,first=true,wasLive=false;
+while(pollGeneration===generation){
+try{
+const r=await fetch(`${PONTE}/poll?username=${encodeURIComponent(handle)}&since=${cursor}&ts=${Date.now()}`,
+{cache:"no-store",signal:AbortSignal.timeout(20000)});
+if(pollGeneration!==generation)return;
+if(!r.ok)throw new Error("ponte");
+const dados=await r.json();
+if(pollGeneration!==generation)return;
+if(typeof dados.cursor==="number")cursor=dados.cursor;
+failures=0;
+if(dados.status==="live"){
+lastLivePollAt=Date.now();
+if(!wasLive||S.connState!=="connected"){wasLive=true;
+setConn("connected",
+`Conectado na live de @${handle}. Entrou, comentou ou mandou presente, ganha certificado!`);}
+if(dados.viewers!==null&&dados.viewers!==undefined){
+S.viewers=dados.viewers;renderHeader();}
+if(first){first=false;}
+else for(const event of dados.events||[])handleLiveEvent(event);
+await new Promise((res)=>window.setTimeout(res,1800));
+}else{
+const saiuDoAr=wasLive;wasLive=false;first=true;
+setConn("waiting",saiuDoAr?
+"A live saiu do ar. O jogo fica esperando e conecta sozinho se ela voltar.":
+(dados.message||
+`Ponte ligada ✓, mas @${handle} ainda não está ao vivo. Entra na live que o jogo conecta sozinho quando ela aparecer.`));
+await new Promise((res)=>window.setTimeout(res,12000));}
+}catch(e){
+if(pollGeneration!==generation)return;
+failures+=1;
+if(failures>=3){
+setConn("bridge-off",wasLive?
+"A ponte parou de responder e a conexão caiu. Confere se o notebook continua ligado, roda ./ligar.sh de novo, manda o endereço novo pro Ted e toca em Conectar.":
+"A ponte do notebook está desligada (ou o endereço mudou). Roda ./ligar.sh no notebook, manda o endereço novo pro Ted e toca em Conectar de novo.");
+return;}
+setConn(wasLive?"reconnecting":"resolving",wasLive?
+"A ponte parou de responder. Tentando reconectar…":
+"A ponte não respondeu agora. Tentando de novo… confere se o notebook continua ligado.");
+await new Promise((res)=>window.setTimeout(res,4000));}}}
+function stopTest(){
+if(testTimer)window.clearInterval(testTimer);
+testTimer=null;S.testMode=false;
+if(S.connState==="off"||S.connState==="error")wantWake=false;
+renderHeader();renderControls();}
+function startTest(){
+sound.unlock();wantWake=true;void requestWakeLock();
+S.testMode=true;renderHeader();renderControls();
+const names=[
+"maria.clara","joao.pedro22","ana_beatriz","lucas.silva","gabi.moura",
+"rafael.costa","julia.santos","pedro.henrique","larissa.lima","felipe.rocha",
+"camila.dias","bruno.alves"];
+let i=Math.floor(Math.random()*names.length);
+const spawn=()=>{
+const name=names[i%names.length]||"visitante";
+i+=1+Math.floor(Math.random()*3);
+const roll=Math.random();
+const dataUrl=generatedAvatar(name);
+if(roll<0.22){
+const gifts=[
+{giftName:"Rosa",coins:1},
+{giftName:"Coração de Dedo",coins:5},
+{giftName:"Rosquinha",coins:30},
+{giftName:"Coração de Mão",coins:100},
+{giftName:"Galáxia",coins:1000}];
+const gift=gifts[Math.floor(Math.random()*gifts.length)]||gifts[0];
+enqueue(makeParticipant("gift",name,name,null,{
+giftName:gift.giftName,coins:gift.coins,dataUrl,isTest:true}));
+pushToast(`@${name} mandou ${gift.giftName}! (teste)`,"gift");
+}else if(roll<0.36){
+enqueue(makeParticipant("follow",name,name,null,{dataUrl,isTest:true}));
+pushToast(`@${name} começou a seguir! (teste)`,"follow");
+}else if(roll<0.72){
+enqueue(makeParticipant("join",name,name,null,{dataUrl,isTest:true}));
+}else{
+enqueue(makeParticipant("chat",name,name,null,{dataUrl,isTest:true}));}
+S.likes+=Math.floor(3+Math.random()*20);renderHeader();spawnHeart();};
+spawn();
+window.setTimeout(spawn,900);
+testTimer=window.setInterval(spawn,3600);}
+function loadImage(url){
+return new Promise((resolve,reject)=>{
+const img=new Image();
+if(url.startsWith("http"))img.crossOrigin="anonymous";
+img.onload=()=>resolve(img);
+img.onerror=()=>reject(new Error("imagem não carregou"));
+img.src=url;});}
+async function resolvePhoto(p){
+if(p.avatarDataUrl)return {url:p.avatarDataUrl,img:await loadImage(p.avatarDataUrl)};
+if(p.avatarUrl){
+try{return {url:p.avatarUrl,img:await loadImage(p.avatarUrl)};}
+catch(e){
+const cached=avatarCache.get(p.avatarUrl);
+if(cached)return {url:cached,img:await loadImage(cached)};
+await carregarPonte();
+if(PONTE){
+const proxied=`${PONTE}/avatar?url=${encodeURIComponent(p.avatarUrl)}`;
+try{const img=await loadImage(proxied);
+avatarCache.set(p.avatarUrl,proxied);
+return {url:proxied,img};}catch(e2){/* cai pra arte gerada */}}}}
+const generated=generatedAvatar(p.uniqueId);
+return {url:generated,img:await loadImage(generated)};}
+async function startParticipant(p){
+const photo=await resolvePhoto(p);
+p.avatarDataUrl=photo.url;
+if(p.big){
+hideBigSlot();feedSheet();engine.progress=0;showBigSlot();
+}else{
+hideBigSlot();
+if(nextSlot>=slots.length){
+clearSlots();nextSlot=0;feedSheet();}
+currentSlotEl=slots[nextSlot];nextSlot+=1;}
+currentRef=p;S.current={...p};S.printed=false;S.waitingNext=false;
+engine.img=photo.img;
+engine.phase="printing";
+engine.progress=0;S.progress=0;
+engine.stampShown=false;
+engine.startedAt=performance.now();
+/* Certificado pequeno imprime rápido: 4 pessoas por parte do papel */
+const base=p.trigger==="warmup"?2600:p.big?5600-S.speed*380:4300-S.speed*370;
+const queueBoost=queueRef.length>=3?0.55:queueRef.length>=1?0.8:1;
+engine.durationMs=Math.max(1700,base*queueBoost);
+currentSlotEl.style.setProperty("--reveal","0");
+applyCert();}
+function waitForPrinted(){
+return new Promise((resolve)=>{
+const check=()=>{
+/* Aquecimento não segura ninguém: se chegou gente, termina rapidinho */
+if(currentRef&&currentRef.trigger==="warmup"&&queueRef.length>0&&
+engine.phase==="printing"){
+engine.durationMs=Math.min(engine.durationMs,
+performance.now()-engine.startedAt+700);}
+if(engine.phase==="reveal"&&performance.now()>=engine.revealUntil){
+engine.phase="idle";return resolve();}
+window.setTimeout(check,120);};
+check();});}
+/* Miniatura do certificado do jeitinho que foi impresso */
+function shelfThumb(p){
+try{
+const [canvas,ctx]=makeCanvas(144,176);
+ctx.fillStyle="#fff8e7";ctx.fillRect(0,0,144,176);
+ctx.strokeStyle=p.kind==="gift"?"#8a5a00":p.kind==="follow"?"#0e7c74":"#1d1710";
+ctx.lineWidth=3;ctx.strokeRect(9,9,126,128);
+const img=engine.img;
+if(img&&img.naturalWidth>0){
+ctx.save();
+ctx.beginPath();ctx.arc(72,62,40,0,Math.PI*2);ctx.clip();
+const side=Math.min(img.naturalWidth,img.naturalHeight);
+const sx=(img.naturalWidth-side)/2,sy=(img.naturalHeight-side)/2;
+ctx.drawImage(img,sx,sy,side,side,32,22,80,80);
+ctx.restore();}
+ctx.fillStyle="#c8102e";
+ctx.font="italic 700 17px Georgia, serif";
+ctx.textAlign="center";ctx.textBaseline="middle";
+ctx.fillText("thank you!",72,118);
+ctx.fillStyle="#241a12";
+ctx.font="800 14px system-ui, sans-serif";
+ctx.fillText("@"+p.uniqueId.slice(0,15),72,156,132);
+if(p.kind!=="normal"){
+ctx.save();ctx.translate(108,128);ctx.rotate(-0.24);
+ctx.strokeStyle=p.kind==="gift"?"#c8102e":"#0e7c74";
+ctx.fillStyle=ctx.strokeStyle;ctx.lineWidth=2;
+const label=p.kind==="gift"?"VIP":"SEGUIDOR";
+ctx.font="900 12px system-ui, sans-serif";
+const w=ctx.measureText(label).width+12;
+ctx.strokeRect(-w/2,-10,w,20);
+ctx.fillText(label,0,1);
+ctx.restore();}
+return canvas.toDataURL("image/png");
+}catch(e){return p.avatarDataUrl;}}
+function finishParticipant(p){
+if(p.trigger==="warmup")return;
+const thumb=shelfThumb(p);
+if(thumb){
+S.shelf=[{id:p.id,label:`@${p.uniqueId}`,thumb,golden:p.golden},
+...S.shelf].slice(0,14);}
+if(!p.isTest){
+S.completedTotal+=1;store.set("certificado_feitos",S.completedTotal);}
+renderShelf();}
+async function pumpQueue(){
+if(busy)return;busy=true;
+try{
+for(;;){
+try{
+const next=queueRef.shift();syncQueue();
+if(next){
+await startParticipant(next);
+await waitForPrinted();
+finishParticipant(next);
+continue;}
+/* Sem ninguém esperando: antes do primeiro participante a máquina
+   fica aquecendo com certificados de exemplo; depois, a tela fica
+   parada no certificado de quem participou por último. */
+if(S.current&&S.current.trigger!=="warmup"){
+engine.phase="idle";
+if(!S.waitingNext){S.waitingNext=true;S.printed=true;renderBanner();}
+await new Promise((resolve)=>window.setTimeout(resolve,250));
+}else{
+const exemplos=["comenta aí","tua foto aqui","entra na live","manda um oi"];
+const nome=exemplos[warmupIndex%exemplos.length];
+warmupIndex+=1;
+const warmup=makeParticipant("warmup",nome,nome,null,{
+dataUrl:generatedAvatar(nome+warmupIndex)});
+await startParticipant(warmup);
+await waitForPrinted();}
+}catch(e){
+engine.phase="idle";
+await new Promise((resolve)=>window.setTimeout(resolve,800));}}
+}finally{busy=false;}}
+let lastPct=-1;
+function paperLoop(){
+requestAnimationFrame(paperLoop);
+const gantry=$("gantry"),carriage=$("carriage"),stage=$("stage");
+if(!gantry||!stage)return;
+const now=performance.now();
+if(engine.phase==="printing"){
+const elapsed=now-engine.startedAt;
+/* Papel sai em passadas curtinhas, igual máquina de verdade */
+const raw=Math.min(1,elapsed/engine.durationMs);
+const steps=18;
+engine.progress=Math.min(1,(Math.floor(raw*steps)+
+Math.min(1,(raw*steps)%1*2.2))/steps);
+S.progress=engine.progress;
+const p=currentRef;
+if(S.soundEnabled&&p&&p.trigger!=="warmup")sound.tick();
+if(progressPct()!==lastPct){lastPct=progressPct();renderBanner();}
+if(raw>=1){
+engine.progress=1;S.progress=1;
+engine.phase="reveal";
+engine.revealUntil=now+(p&&p.trigger==="warmup"?900:1300);
+engine.stampShown=true;
+S.printed=true;lastPct=-1;
+applyCert();renderBanner();
+if(p&&p.trigger!=="warmup"){
+if(S.soundEnabled)sound.done(p.kind!=="normal");
+for(let i=0;i<4;i++)window.setTimeout(spawnHeart,i*140);}}}
+if(currentSlotEl)
+currentSlotEl.style.setProperty("--reveal",String(engine.progress));
+/* Cabeçote varre o certificado pequeno que está imprimindo */
+const stageRect=stage.getBoundingClientRect();
+const printing=engine.phase==="printing";
+gantry.className=printing?"":"home";gantry.id="gantry";
+if(currentSlotEl&&(printing||engine.phase==="reveal")){
+const r=currentSlotEl.getBoundingClientRect();
+const top=(r.top-stageRect.top)+(printing?engine.progress:1)*r.height;
+gantry.style.top=Math.max(8,Math.min(stageRect.height-16,top-4))+"px";
+const passes=7;
+const ph=(engine.progress*passes)%1;
+const sweep=printing?(ph<0.5?ph*2:2-ph*2):0.5;
+carriage.style.left=((r.left-stageRect.left)+20+
+sweep*Math.max(0,r.width-40))+"px";
+}else{
+gantry.style.top="10px";
+carriage.style.left=(stageRect.width/2)+"px";}}
+function toggleFullscreen(){
+if(document.fullscreenElement)
+document.exitFullscreen().catch(()=>undefined);
+else document.documentElement.requestFullscreen().catch(()=>undefined);}
+function helpHtml(){
+const handle=S.username.replace(/^@+/,"")||"teu @";
+const steps=[
+["1. Testa antes","Toca em Teste e vê a máquina imprimindo no papel inteiro: certificados pequenos, 4 pessoas em cada parte da folha. É assim que vai ficar na live."],
+["2. Entra ao vivo no TikTok","Abre o TikTok, toca no +, vai em LIVE e escolhe a opção de jogo no celular (Mobile gaming), que compartilha a tela. Coloca um título chamando o povo, tipo “Comenta que teu certificado sai impresso!”."],
+["3. Volta pro jogo e conecta",`Com a live no ar, volta pra esta tela e toca em Conectar na live. O jogo acha a sala do @${handle} sozinho — sem senha. Se conectar antes de entrar ao vivo, ele fica esperando e conecta quando a live começar. Quem entrar na live já aparece impresso, sem precisar comentar.`],
+["4. Esconde os botões","Toca no olhinho pra sumir com os controles. Quem assiste vê só a máquina e o certificado. Toca no olhinho de novo pra voltar."]];
+const rules=[
+["users","Entrou na live → já reconhece e a foto pequena sai impressa no papel, com flores, lanternas e o nome no “thank you!”, sem precisar comentar. Cada parte do papel cabe 4 pessoas e onde ainda não imprimiu fica só o papel limpo, branco; encheu, a máquina puxa a próxima parte"],
+["messageCircle","Comentou → também ganha o certificado normal, se ainda não saiu no papel nesta live (entrar e depois comentar não imprime a pessoa duas vezes)"],
+["userPlus","Seguiu → certificado com destaque, carimbo de SEGUIDOR e passa na frente dos comentários"],
+["gift","Mandou presente → fura a fila e ganha o certificado VIP com carimbo vermelho; se a pessoa já está imprimindo, vira VIP na hora. Presente maior que uma rosa imprime só a foto grande, bem no meio do papel. Presente de 100 moedas ou mais deixa a máquina dourada"],
+["heart","Curtidas sobem no contador e enchem a tela de corações"],
+["award","Sem ninguém participando, a máquina fica aquecendo com exemplos; quem já foi impresso fica aparecendo na folha até aquela parte encher"]];
+return `<ol class="steps">${steps.map((s)=>
+`<li><p class="st font-display">${esc(s[0])}</p><p class="sb">${esc(s[1])}</p></li>`).join("")}</ol>
+<div><h3 class="rulesTitle font-display">Como o povo participa</h3>
+<ul class="rules">${rules.map((r)=>
+`<li><span class="ri">${icon(r[0],18)}</span>${esc(r[1])}</li>`).join("")}</ul></div>
+<div class="antes"><p class="at2 font-display">Antes de começar</p><ul>
+<li>Ativa o Não perturbe: quem assiste vê tua tela inteira, inclusive notificações.</li>
+<li>Deixa o celular no carregador e trava a rotação da tela.</li>
+<li>Usa Wi-Fi bom ou 5G: live + jogo juntos pesam na conexão.</li>
+<li>A leitura da live é feita de forma não oficial (só o @, sem senha) e o
+TikTok pode mudar isso um dia. Se a conexão falhar, a tela mostra o motivo;
+enquanto isso, usa o modo Teste ou coloca o povo na fila na mão pelos ajustes.</li>
+</ul></div>
+<p class="soundNote">${icon("volume2",16)}A musiquinha de fundo (original, em loop) e o som da máquina saem pelo celular e entram na live junto com tua voz. Os volumes da música e do jogo ficam separados nos ajustes.<span hidden>${icon("volumeX",16)}</span></p>`;}
+function openSheet(which){
+S.sheet=which;
+$("sheetWrap").hidden=false;
+$("sheetTitle").textContent=which==="settings"?"Ajustes do jogo":"Live pelo celular";
+$("settingsBody").hidden=which!=="settings";
+$("helpBody").hidden=which!=="help";
+if(which==="help")$("helpBody").innerHTML=helpHtml();
+if(which==="settings")syncSettingsInputs();
+const sheet=$("sheet");
+sheet.classList.remove("animate-slide-up");
+void sheet.offsetWidth;
+sheet.classList.add("animate-slide-up");}
+function closeSheet(){S.sheet="none";$("sheetWrap").hidden=true;}
+function syncSettingsInputs(){
+$("tiktok-user").value=S.username;
+$("speed").value=S.speed;
+$("speedVal").textContent=S.speed+"/10";
+$("musicVol").value=S.musicVol;
+$("musicVolVal").textContent=S.musicVol+"%";
+$("gameVol").value=S.gameVol;
+$("gameVolVal").textContent=S.gameVol+"%";
+$("optJoin").checked=S.joinEnabled;
+$("optChat").checked=S.chatEnabled;
+$("optFollow").checked=S.followEnabled;
+$("optSom").checked=S.soundEnabled;}
+function addManual(){
+const input=$("manualName");
+const name=input.value.replace(/^@+/,"").trim();
+if(!name)return;
+welcomed.add(name.toLowerCase());
+enqueue(makeParticipant("manual",name,name,null,{dataUrl:generatedAvatar(name)}));
+input.value="";
+pushToast(`@${name} entrou na fila!`,"info");}
+function onUpload(file){
+if(!file)return;
+const reader=new FileReader();
+reader.onload=()=>{
+const dataUrl=String(reader.result||"");
+if(!dataUrl)return;
+enqueue(makeParticipant("upload","foto","Foto escolhida",null,{dataUrl}));
+closeSheet();
+pushToast("Foto entrou na fila!","info");};
+reader.readAsDataURL(file);}
+function init(){
+$("btnBack").innerHTML=icon("arrowLeft",20);
+$("btnCloseSheet").innerHTML=icon("x",20);
+$("btnManual").innerHTML=icon("userPlus",18)+"Fila";
+$("uploadIcon").innerHTML=icon("imagePlus",18);
+buildSlots();
+sound.setVolumes(S.musicVol,S.gameVol);
+document.addEventListener("pointerdown",()=>sound.unlock(),{passive:true});
+syncSettingsInputs();
+renderAll();
+$("btnShow").onclick=()=>{S.showControls=true;renderControls();};
+$("btnCloseSheet").onclick=closeSheet;
+$("tiktok-user").addEventListener("input",(e)=>{
+S.username=e.target.value.replace(/\s/g,"");renderHeader();
+if(currentRef)applyCert();});
+$("tiktok-user").addEventListener("blur",persistSettings);
+$("speed").addEventListener("input",(e)=>{
+S.speed=Number(e.target.value);
+$("speedVal").textContent=S.speed+"/10";persistSettings();});
+$("musicVol").addEventListener("input",(e)=>{
+S.musicVol=Number(e.target.value);
+$("musicVolVal").textContent=S.musicVol+"%";persistSettings();
+sound.unlock();sound.setVolumes(S.musicVol,S.gameVol);});
+$("gameVol").addEventListener("input",(e)=>{
+S.gameVol=Number(e.target.value);
+$("gameVolVal").textContent=S.gameVol+"%";persistSettings();
+sound.unlock();sound.setVolumes(S.musicVol,S.gameVol);});
+$("optJoin").addEventListener("change",(e)=>{
+S.joinEnabled=e.target.checked;persistSettings();});
+$("optChat").addEventListener("change",(e)=>{
+S.chatEnabled=e.target.checked;persistSettings();});
+$("optFollow").addEventListener("change",(e)=>{
+S.followEnabled=e.target.checked;persistSettings();});
+$("optSom").addEventListener("change",(e)=>{
+S.soundEnabled=e.target.checked;persistSettings();});
+$("btnManual").onclick=addManual;
+$("manualName").addEventListener("keydown",(e)=>{
+if(e.key==="Enter")addManual();});
+$("uploadFile").addEventListener("change",(e)=>{
+onUpload(e.target.files&&e.target.files[0]);e.target.value="";});
+const loading=$("loading");
+if(loading)loading.remove();
+/* Estado honesto desde a abertura: confere a ponte uma vez; se o
+   notebook estiver desligado, o selo já mostra PONTE DESLIGADA em
+   vez de fingir que está tudo pronto. */
+void (async()=>{
+await carregarPonte();
+if(S.connState!=="off"||S.testMode)return;
+if(!(await ponteResponde())&&S.connState==="off"&&!S.testMode)
+setConn("bridge-off","");})();
+requestAnimationFrame(paperLoop);
+void pumpQueue();}
+init();
+</script>
+</body>
+</html>
