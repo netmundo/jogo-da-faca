@@ -32,6 +32,21 @@ main{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px;a
 .arte{display:flex;align-items:center;justify-content:center;width:100%;height:100%}.arte svg{width:78%;height:78%;filter:drop-shadow(0 10px 18px rgba(0,0,0,.45))}
 footer{margin-top:auto;padding-top:22px;text-align:center;color:var(--dim);font-size:13px;font-weight:600;line-height:1.5}
 footer b{color:var(--text)}
+#btnAjustes{margin:10px auto 2px;display:inline-flex;align-items:center;gap:7px;background:var(--surface);border:1px solid var(--border);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;color:var(--dim);cursor:pointer;font-family:inherit}
+#btnAjustes:active{transform:scale(.98)}
+#btnAjustes b{color:var(--text)}
+#sheetWrap{position:fixed;inset:0;background:rgba(6,2,14,.72);display:flex;align-items:flex-end;justify-content:center;z-index:50}
+#sheetWrap[hidden]{display:none}
+#sheet{width:min(32rem,100%);background:var(--surface);border:1px solid var(--border);border-bottom:none;border-radius:22px 22px 0 0;padding:20px 18px calc(20px + env(safe-area-inset-bottom));box-shadow:0 -18px 44px rgba(0,0,0,.5)}
+#sheet h2{font-size:19px;font-weight:900;margin-bottom:4px}
+#sheet .dica{color:var(--dim);font-size:13px;font-weight:600;line-height:1.5;margin-bottom:14px}
+#sheet label{display:block;font-size:13px;font-weight:800;color:var(--dim);margin-bottom:7px}
+#atLive{width:100%;background:var(--bg);border:1px solid var(--border);border-radius:14px;padding:13px 14px;color:var(--text);font-size:16px;font-weight:700;font-family:inherit;outline:none}
+#atLive:focus{border-color:var(--cyan)}
+#sheet .acoes{display:flex;gap:10px;margin-top:14px}
+#btnSalvarAt{flex:1;background:var(--accent);color:#fff;border:none;border-radius:14px;padding:13px;font-size:15px;font-weight:900;cursor:pointer;font-family:inherit}
+#btnFecharSheet{background:var(--surface-alt);color:var(--text);border:1px solid var(--border);border-radius:14px;padding:13px 18px;font-size:15px;font-weight:800;cursor:pointer;font-family:inherit}
+#atSalvo{color:#2ee66b;font-size:13px;font-weight:800;margin-top:10px;min-height:16px}
 </style>
 </head>
 <body>
@@ -40,6 +55,7 @@ footer b{color:var(--text)}
 <h1>JOGOS LIVE</h1>
 <p class="sub">Comenta na live que tua foto aparece! 🎁</p>
 <span id="ponteStatus"><span class="dot"></span><span id="ponteTexto">Conferindo a ponte…</span></span>
+<br><button id="btnAjustes" type="button" aria-label="Ajustes: @ da live">⚙️ @ da live: <b id="atAtual">@railson4m</b></button>
 </header>
 <main>
 <a class="card" href="faca/" aria-label="Jogo da Faca">
@@ -61,7 +77,20 @@ footer b{color:var(--text)}
 <span class="arte" aria-hidden="true"><svg width="52" height="52" viewBox="0 0 64 64"><rect x="10" y="6" width="44" height="52" rx="3" fill="#fff6e3"/><rect x="15" y="11" width="34" height="34" fill="none" stroke="#2b2118" stroke-width="1.6"/><circle cx="32" cy="26" r="8" fill="#fe2c55"/><circle cx="32" cy="24" r="3.4" fill="#fff"/><path d="M25 32c1.6-3.4 4-5 7-5s5.4 1.6 7 5z" fill="#fff"/><circle cx="19" cy="17" r="3" fill="#e63946"/><circle cx="45" cy="17" r="3" fill="#2a9d5c"/><circle cx="19" cy="39" r="3" fill="#2a9d5c"/><circle cx="45" cy="39" r="3" fill="#e63946"/><rect x="38" y="40" width="13" height="7" rx="1" transform="rotate(-10 44 43)" fill="#ffe3e3" stroke="#c8102e" stroke-width="1.4"/><path d="M21 52h22" stroke="#c8102e" stroke-width="2.4" stroke-linecap="round"/></svg></span>
 </a>
 </main>
-<footer>Um servidor só pra todos os jogos: liga a ponte no notebook com <b>./ligar.sh</b>,<br>manda o endereço pro Ted e escolhe o jogo. @railson4m</footer>
+<footer>Um servidor só pra todos os jogos: liga a ponte no notebook com <b>./ligar.sh</b>,<br>manda o endereço pro Ted e escolhe o jogo. <span id="atRodape">@railson4m</span></footer>
+</div>
+<div id="sheetWrap" hidden>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitulo">
+<h2 id="sheetTitulo">Ajustes</h2>
+<p class="dica">O @ da live é um só pra galeria inteira: salvou aqui, vale pra todos os jogos. Se trocar dentro de um jogo, muda aqui também.</p>
+<label for="atLive">@ da live</label>
+<input id="atLive" type="text" inputmode="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="@railson4m">
+<div class="acoes">
+<button id="btnSalvarAt" type="button">Salvar</button>
+<button id="btnFecharSheet" type="button">Fechar</button>
+</div>
+<p id="atSalvo" aria-live="polite"></p>
+</div>
 </div>
 <script>
 (function(){
@@ -106,6 +135,41 @@ footer b{color:var(--text)}
         });
     });
   }
+  // @ da live compartilhado com todos os jogos (mesma origem/chave).
+  var CHAVE_AT="jogosLiveUsername";
+  function leAt(){
+    try{
+      var v=localStorage.getItem(CHAVE_AT);
+      if(!v){ // migra o @ antigo de algum jogo, se existir
+        var antigas=["faca_usuario","impressora_usuario","cubo_usuario","corrida_usuario","certificado_usuario"];
+        for(var i=0;i<antigas.length;i++){v=localStorage.getItem(antigas[i]);if(v)break;}
+        if(v)localStorage.setItem(CHAVE_AT,v.replace(/^@+/,"").replace(/\s/g,""));
+      }
+      return (v||"railson4m").replace(/^@+/,"");
+    }catch(e){return "railson4m";}
+  }
+  function mostraAt(){
+    var at="@"+leAt();
+    document.getElementById("atAtual").textContent=at;
+    document.getElementById("atRodape").textContent=at;
+  }
+  var sheetWrap=document.getElementById("sheetWrap");
+  document.getElementById("btnAjustes").addEventListener("click",function(){
+    document.getElementById("atLive").value=leAt();
+    document.getElementById("atSalvo").textContent="";
+    sheetWrap.hidden=false;
+  });
+  document.getElementById("btnFecharSheet").addEventListener("click",function(){sheetWrap.hidden=true;});
+  sheetWrap.addEventListener("click",function(e){if(e.target===sheetWrap)sheetWrap.hidden=true;});
+  document.getElementById("btnSalvarAt").addEventListener("click",function(){
+    var v=document.getElementById("atLive").value.replace(/^@+/,"").replace(/\s/g,"").trim()||"railson4m";
+    try{localStorage.setItem(CHAVE_AT,v);}catch(e){}
+    document.getElementById("atLive").value=v;
+    mostraAt();
+    document.getElementById("atSalvo").textContent="Salvo! Vale pra todos os jogos \u2713";
+  });
+  window.addEventListener("storage",function(e){if(e.key===CHAVE_AT)mostraAt();});
+  mostraAt();
   mostra("","Conferindo a ponte\u2026");
   confere();
   setInterval(confere,10000);
