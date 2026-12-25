@@ -1,10 +1,11 @@
 // Service worker da galeria Jogos Live: guarda as telas para abrir
 // rápido e funcionar como aplicativo instalado. A live precisa de internet.
-const CACHE = "jogos-live-v14";
+const CACHE = "jogos-live-v15";
 const ARQUIVOS = ["./", "./index.html", "./faca/", "./faca/index.html",
   "./impressora/", "./impressora/index.html", "./cubo/", "./cubo/index.html",
   "./corrida/", "./corrida/index.html",
   "./menina-x-menino/", "./menina-x-menino/index.html",
+  "./certificado/", "./certificado/index.html",
   "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ARQUIVOS)).then(() => self.skipWaiting()));
